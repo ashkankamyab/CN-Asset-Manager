@@ -1,11 +1,11 @@
 from django.contrib import admin
 
-from .models import AWSAccount
+from .models import CloudAccount
 
 
-@admin.register(AWSAccount)
-class AWSAccountAdmin(admin.ModelAdmin):
-    list_display = ['account_name', 'account_id', 'account_type', 'environment', 'is_active', 'management_account', 'last_discovery_at']
-    list_filter = ['account_type', 'environment', 'is_active']
-    search_fields = ['account_name', 'account_id']
+@admin.register(CloudAccount)
+class CloudAccountAdmin(admin.ModelAdmin):
+    list_display = ['account_name', 'cloud_provider', 'account_identifier', 'account_type', 'environment', 'is_active', 'last_discovery_at']
+    list_filter = ['cloud_provider', 'account_type', 'environment', 'is_active']
+    search_fields = ['account_name', 'account_identifier']
     raw_id_fields = ['management_account']

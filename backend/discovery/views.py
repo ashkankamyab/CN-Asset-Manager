@@ -25,8 +25,8 @@ class DiscoveryJobListView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        from accounts.models import AWSAccount
-        ctx['accounts'] = AWSAccount.objects.filter(is_active=True)
+        from accounts.models import CloudAccount
+        ctx['accounts'] = CloudAccount.objects.filter(is_active=True)
         return ctx
 
 

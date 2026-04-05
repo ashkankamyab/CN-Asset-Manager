@@ -27,7 +27,7 @@ function BoolBadge({ value, label }: { value: boolean; label: string }) {
 }
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
@@ -110,31 +110,32 @@ export default function AssetDetailPage() {
               <table className="table table-sm mb-0">
                 <tbody>
                   <tr><th style={{ width: '40%' }}>Type</th><td>{asset.asset_type_display}</td></tr>
-                  <tr><th>AWS Service</th><td>{asset.aws_service_type_display || '—'}</td></tr>
-                  <tr><th>Category</th><td>{asset.category_detail?.name || '—'}</td></tr>
-                  <tr><th>Owner</th><td>{asset.owner || '—'}</td></tr>
-                  <tr><th>Department</th><td>{asset.department || '—'}</td></tr>
-                  <tr><th>Vendor</th><td>{asset.vendor || '—'}</td></tr>
-                  <tr><th>Version</th><td>{asset.version || '—'}</td></tr>
-                  <tr><th>URL</th><td>{asset.url ? <a href={asset.url} target="_blank" rel="noreferrer">{asset.url}</a> : '—'}</td></tr>
-                  <tr><th>Description</th><td>{asset.description || '—'}</td></tr>
+                  <tr><th>Service</th><td>{asset.service_type_display || '\u2014'}</td></tr>
+                  <tr><th>Category</th><td>{asset.category_detail?.name || '\u2014'}</td></tr>
+                  <tr><th>Owner</th><td>{asset.owner || '\u2014'}</td></tr>
+                  <tr><th>Department</th><td>{asset.department || '\u2014'}</td></tr>
+                  <tr><th>Vendor</th><td>{asset.vendor || '\u2014'}</td></tr>
+                  <tr><th>Version</th><td>{asset.version || '\u2014'}</td></tr>
+                  <tr><th>URL</th><td>{asset.url ? <a href={asset.url} target="_blank" rel="noreferrer">{asset.url}</a> : '\u2014'}</td></tr>
+                  <tr><th>Description</th><td>{asset.description || '\u2014'}</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </div>
 
-        {/* AWS Details */}
+        {/* Cloud Details */}
         <div className="col-md-6">
           <div className="card">
-            <div className="card-header"><strong>AWS Details</strong></div>
+            <div className="card-header"><strong>Cloud Details</strong></div>
             <div className="card-body">
               <table className="table table-sm mb-0">
                 <tbody>
-                  <tr><th style={{ width: '40%' }}>Account</th><td>{asset.aws_account_detail?.account_name || '—'}</td></tr>
-                  <tr><th>Region</th><td>{asset.aws_region || '—'}</td></tr>
-                  <tr><th>Resource ID</th><td><code>{asset.aws_resource_id || '—'}</code></td></tr>
-                  <tr><th>ARN</th><td><code className="small" style={{ wordBreak: 'break-all' }}>{asset.aws_resource_arn || '—'}</code></td></tr>
+                  <tr><th style={{ width: '40%' }}>Provider</th><td>{asset.cloud_provider || '\u2014'}</td></tr>
+                  <tr><th>Account</th><td>{asset.cloud_account_detail?.account_name || '\u2014'}</td></tr>
+                  <tr><th>Region</th><td>{asset.cloud_region || '\u2014'}</td></tr>
+                  <tr><th>Resource ID</th><td><code>{asset.cloud_resource_id || '\u2014'}</code></td></tr>
+                  <tr><th>Resource Identifier</th><td><code className="small" style={{ wordBreak: 'break-all' }}>{asset.cloud_resource_identifier || '\u2014'}</code></td></tr>
                   <tr><th>Discovered</th><td>{formatDate(asset.discovered_at)}</td></tr>
                   <tr><th>Last Seen</th><td>{formatDate(asset.last_seen_at)}</td></tr>
                   <tr><th>Manually Added</th><td>{asset.is_manually_added ? 'Yes' : 'No'}</td></tr>
@@ -244,7 +245,7 @@ export default function AssetDetailPage() {
                       <tr key={r.id}>
                         <td><span className="badge badge-soft-blue">{r.relationship_type}</span></td>
                         <td><Link to={`/assets/${r.related_asset_pk}`}>{r.related_asset_id} — {r.related_asset_name}</Link></td>
-                        <td>{r.description || '—'}</td>
+                        <td>{r.description || '\u2014'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -270,7 +271,7 @@ export default function AssetDetailPage() {
                       <tr key={r.id}>
                         <td><span className="badge badge-soft-blue">{r.relationship_type}</span></td>
                         <td><Link to={`/assets/${r.related_asset_pk}`}>{r.related_asset_id} — {r.related_asset_name}</Link></td>
-                        <td>{r.description || '—'}</td>
+                        <td>{r.description || '\u2014'}</td>
                       </tr>
                     ))}
                   </tbody>

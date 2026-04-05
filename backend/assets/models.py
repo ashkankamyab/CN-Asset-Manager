@@ -21,6 +21,7 @@ class AssetCategory(models.Model):
 class Asset(models.Model):
     class AssetType(models.TextChoices):
         AWS_SERVICE = 'AWS_SERVICE', 'AWS Service'
+        AZURE_SERVICE = 'AZURE_SERVICE', 'Azure Service'
         SELF_HOSTED = 'SELF_HOSTED', 'Self Hosted'
         SAAS = 'SAAS', 'SaaS'
         ON_PREMISE = 'ON_PREMISE', 'On Premise'
@@ -37,7 +38,8 @@ class Asset(models.Model):
         MEDIUM = 'MEDIUM', 'Medium'
         LOW = 'LOW', 'Low'
 
-    class AWSServiceType(models.TextChoices):
+    class ServiceType(models.TextChoices):
+        # AWS services
         EC2 = 'EC2', 'EC2'
         EKS = 'EKS', 'EKS'
         RDS = 'RDS', 'RDS'
@@ -58,6 +60,27 @@ class Asset(models.Model):
         ROUTE53 = 'ROUTE53', 'Route53'
         ACM = 'ACM', 'ACM'
         SECRETSMANAGER = 'SECRETSMANAGER', 'Secrets Manager'
+        # Azure services
+        VM = 'VM', 'Virtual Machine'
+        AKS = 'AKS', 'AKS'
+        SQL_DATABASE = 'SQL_DATABASE', 'SQL Database'
+        COSMOS_DB = 'COSMOS_DB', 'Cosmos DB'
+        APP_SERVICE = 'APP_SERVICE', 'App Service'
+        FUNCTIONS = 'FUNCTIONS', 'Azure Functions'
+        STORAGE_ACCOUNT = 'STORAGE_ACCOUNT', 'Storage Account'
+        VNET = 'VNET', 'Virtual Network'
+        LOAD_BALANCER = 'LOAD_BALANCER', 'Load Balancer'
+        APP_GATEWAY = 'APP_GATEWAY', 'Application Gateway'
+        CONTAINER_REGISTRY = 'CONTAINER_REGISTRY', 'Container Registry'
+        KEY_VAULT = 'KEY_VAULT', 'Key Vault'
+        REDIS_CACHE = 'REDIS_CACHE', 'Redis Cache'
+        SERVICE_BUS = 'SERVICE_BUS', 'Service Bus'
+        EVENT_HUB = 'EVENT_HUB', 'Event Hub'
+        # Azure Entra ID
+        ENTRA_APP = 'ENTRA_APP', 'App Registration'
+        ENTRA_SP = 'ENTRA_SP', 'Service Principal'
+        ENTRA_MANAGED_ID = 'ENTRA_MANAGED_ID', 'Managed Identity'
+        # Generic
         OTHER = 'OTHER', 'Other'
 
     class DataClassification(models.TextChoices):
@@ -74,15 +97,22 @@ class Asset(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     criticality = models.CharField(max_length=10, choices=Criticality.choices, default=Criticality.MEDIUM)
 
-    # AWS-specific fields
-    aws_account = models.ForeignKey(
-        'accounts.AWSAccount', on_delete=models.SET_NULL, null=True, blank=True, related_name='assets'
+    # Cloud fields
+    cloud_provider = models.CharField(
+        max_length=10, blank=True, default='',
+        help_text='AWS, AZURE, etc.',
     )
-    aws_region = models.CharField(max_length=30, blank=True, default='')
-    aws_resource_id = models.CharField(max_length=500, blank=True, default='')
-    aws_resource_arn = models.CharField(max_length=1024, blank=True, default='')
-    aws_service_type = models.CharField(
-        max_length=20, choices=AWSServiceType.choices, blank=True, default=''
+    cloud_account = models.ForeignKey(
+        'accounts.CloudAccount', on_delete=models.SET_NULL, null=True, blank=True, related_name='assets'
+    )
+    cloud_region = models.CharField(max_length=30, blank=True, default='')
+    cloud_resource_id = models.CharField(max_length=500, blank=True, default='')
+    cloud_resource_identifier = models.CharField(
+        max_length=1024, blank=True, default='',
+        help_text='AWS ARN or Azure resource ID',
+    )
+    service_type = models.CharField(
+        max_length=20, choices=ServiceType.choices, blank=True, default=''
     )
 
     # Flexible data storage
@@ -120,12 +150,13 @@ class Asset(models.Model):
     class Meta:
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['aws_resource_arn']),
-            models.Index(fields=['aws_account', 'aws_region', 'aws_resource_id']),
+            models.Index(fields=['cloud_resource_identifier']),
+            models.Index(fields=['cloud_account', 'cloud_region', 'cloud_resource_id']),
             models.Index(fields=['asset_type']),
             models.Index(fields=['status']),
             models.Index(fields=['criticality']),
-            models.Index(fields=['aws_service_type']),
+            models.Index(fields=['service_type']),
+            models.Index(fields=['cloud_provider']),
         ]
 
     def __str__(self):
@@ -158,7 +189,12 @@ class AssetRelationship(models.Model):
     description = models.TextField(blank=True, default='')
 
     class Meta:
-        unique_together = ['source_asset', 'target_asset', 'relationship_type']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['source_asset', 'target_asset', 'relationship_type'],
+                name='unique_asset_relationship',
+            )
+        ]
 
     def __str__(self):
         return f'{self.source_asset} -> {self.relationship_type} -> {self.target_asset}'
@@ -172,8 +208,8 @@ class DiscoveryJob(models.Model):
         FAILED = 'FAILED', 'Failed'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    aws_account = models.ForeignKey(
-        'accounts.AWSAccount', on_delete=models.SET_NULL, null=True, blank=True,
+    cloud_account = models.ForeignKey(
+        'accounts.CloudAccount', on_delete=models.SET_NULL, null=True, blank=True,
         help_text='Null means all accounts',
     )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
@@ -193,7 +229,7 @@ class DiscoveryJob(models.Model):
         ordering = ['-started_at']
 
     def __str__(self):
-        target = self.aws_account or 'All Accounts'
+        target = self.cloud_account or 'All Accounts'
         return f'Discovery {self.id.hex[:8]} - {target} ({self.status})'
 
     @property

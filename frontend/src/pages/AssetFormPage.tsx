@@ -20,7 +20,7 @@ const RELATIONSHIP_TYPES = [
   { value: 'MANAGED_BY', label: 'Managed By' },
 ];
 
-/* ── Tag Input (for IP / DNS lists) ── */
+/* -- Tag Input (for IP / DNS lists) -- */
 function TagInput({
   label,
   placeholder,
@@ -90,7 +90,7 @@ function TagInput({
   );
 }
 
-/* ── Asset Autocomplete ── */
+/* -- Asset Autocomplete -- */
 function AssetAutocomplete({
   onSelect,
   excludeIds,
@@ -175,8 +175,8 @@ function AssetAutocomplete({
                 onClick={() => handleSelect(r)}
               >
                 <strong>{r.asset_id}</strong> — {r.name}
-                {r.aws_service_type && (
-                  <span className="badge badge-soft-blue ms-1">{r.aws_service_type}</span>
+                {r.service_type && (
+                  <span className="badge badge-soft-blue ms-1">{r.service_type}</span>
                 )}
               </button>
             </li>
@@ -192,7 +192,7 @@ function AssetAutocomplete({
   );
 }
 
-/* ── Main Form ── */
+/* -- Main Form -- */
 export default function AssetFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
@@ -211,11 +211,11 @@ export default function AssetFormPage() {
     asset_type: 'AWS_SERVICE',
     status: 'ACTIVE',
     criticality: 'MEDIUM',
-    aws_account: '',
-    aws_region: '',
-    aws_resource_id: '',
-    aws_resource_arn: '',
-    aws_service_type: '',
+    cloud_account: '',
+    cloud_region: '',
+    cloud_resource_id: '',
+    cloud_resource_identifier: '',
+    service_type: '',
     owner: '',
     department: '',
     description: '',
@@ -249,11 +249,11 @@ export default function AssetFormPage() {
         asset_type: existing.asset_type,
         status: existing.status,
         criticality: existing.criticality,
-        aws_account: existing.aws_account || '',
-        aws_region: existing.aws_region,
-        aws_resource_id: existing.aws_resource_id,
-        aws_resource_arn: existing.aws_resource_arn,
-        aws_service_type: existing.aws_service_type,
+        cloud_account: existing.cloud_account || '',
+        cloud_region: existing.cloud_region,
+        cloud_resource_id: existing.cloud_resource_id,
+        cloud_resource_identifier: existing.cloud_resource_identifier,
+        service_type: existing.service_type,
         owner: existing.owner,
         department: existing.department,
         description: existing.description,
@@ -282,7 +282,7 @@ export default function AssetFormPage() {
     setErrors({});
 
     const payload = { ...form };
-    if (!payload.aws_account) payload.aws_account = null;
+    if (!payload.cloud_account) payload.cloud_account = null;
     if (!payload.category) payload.category = null;
 
     const mutation = isEdit ? updateAsset : createAsset;
@@ -352,7 +352,7 @@ export default function AssetFormPage() {
 
   const title = isEdit ? `Edit ${existing?.asset_id || ''}` : 'Add Asset';
   const isPending = createAsset.isPending || updateAsset.isPending;
-  const isAws = form.asset_type === 'AWS_SERVICE';
+  const isCloudService = form.asset_type === 'AWS_SERVICE' || form.asset_type === 'AZURE_SERVICE';
 
   return (
     <>
@@ -396,7 +396,7 @@ export default function AssetFormPage() {
                   </div>
 
                   <div className="row mb-3">
-                    <div className={isAws ? 'col-md-6' : 'col-md-12'}>
+                    <div className={isCloudService ? 'col-md-6' : 'col-md-12'}>
                       <label className="form-label">Asset Type</label>
                       <select className="form-select" value={form.asset_type as string} onChange={(e) => set('asset_type', e.target.value)}>
                         {filterOpts?.asset_types.map((o) => (
@@ -404,12 +404,12 @@ export default function AssetFormPage() {
                         ))}
                       </select>
                     </div>
-                    {isAws && (
+                    {isCloudService && (
                       <div className="col-md-6">
-                        <label className="form-label">AWS Service Type</label>
-                        <select className="form-select" value={form.aws_service_type as string} onChange={(e) => set('aws_service_type', e.target.value)}>
+                        <label className="form-label">Service Type</label>
+                        <select className="form-select" value={form.service_type as string} onChange={(e) => set('service_type', e.target.value)}>
                           <option value="">---</option>
-                          {filterOpts?.aws_service_types.map((o) => (
+                          {filterOpts?.service_types.map((o) => (
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
@@ -445,14 +445,14 @@ export default function AssetFormPage() {
                   </div>
                 </div>
 
-                {/* AWS Details (only for AWS_SERVICE type) */}
-                {isAws && (
+                {/* Cloud Details (only for cloud service types) */}
+                {isCloudService && (
                 <div className="form-section">
-                  <div className="form-section-title">AWS Details</div>
+                  <div className="form-section-title">Cloud Details</div>
                   <div className="row mb-3">
                     <div className="col-md-6">
-                      <label className="form-label">AWS Account</label>
-                      <select className="form-select" value={form.aws_account as string} onChange={(e) => set('aws_account', e.target.value)}>
+                      <label className="form-label">Cloud Account</label>
+                      <select className="form-select" value={form.cloud_account as string} onChange={(e) => set('cloud_account', e.target.value)}>
                         <option value="">---</option>
                         {accountsData?.results.map((a) => (
                           <option key={a.id} value={a.id}>{a.account_name}</option>
@@ -460,12 +460,12 @@ export default function AssetFormPage() {
                       </select>
                     </div>
                     <div className="col-md-6">
-                      <label className="form-label">AWS Region</label>
+                      <label className="form-label">Cloud Region</label>
                       <input
                         type="text"
                         className="form-control"
-                        value={form.aws_region as string}
-                        onChange={(e) => set('aws_region', e.target.value)}
+                        value={form.cloud_region as string}
+                        onChange={(e) => set('cloud_region', e.target.value)}
                         placeholder="e.g. eu-central-1"
                       />
                     </div>
@@ -474,11 +474,11 @@ export default function AssetFormPage() {
                   <div className="row mb-3">
                     <div className="col-md-6">
                       <label className="form-label">Resource ID</label>
-                      <input type="text" className="form-control" value={form.aws_resource_id as string} onChange={(e) => set('aws_resource_id', e.target.value)} />
+                      <input type="text" className="form-control" value={form.cloud_resource_id as string} onChange={(e) => set('cloud_resource_id', e.target.value)} />
                     </div>
                     <div className="col-md-6">
-                      <label className="form-label">Resource ARN</label>
-                      <input type="text" className="form-control" value={form.aws_resource_arn as string} onChange={(e) => set('aws_resource_arn', e.target.value)} />
+                      <label className="form-label">Resource Identifier</label>
+                      <input type="text" className="form-control" value={form.cloud_resource_identifier as string} onChange={(e) => set('cloud_resource_identifier', e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -592,7 +592,7 @@ export default function AssetFormPage() {
             </div>
           </div>
 
-          {/* Dependencies (create mode — queued locally) */}
+          {/* Dependencies (create mode -- queued locally) */}
           {!isEdit && (
             <div className="card mt-3">
               <div className="card-header"><strong>Dependencies</strong></div>
@@ -651,7 +651,7 @@ export default function AssetFormPage() {
             </div>
           )}
 
-          {/* Dependencies (edit mode — saved immediately) */}
+          {/* Dependencies (edit mode -- saved immediately) */}
           {isEdit && existing && (
             <div className="card mt-3">
               <div className="card-header"><strong>Dependencies</strong></div>
@@ -672,7 +672,7 @@ export default function AssetFormPage() {
                         <tr key={r.id}>
                           <td><span className="badge badge-soft-blue">{r.relationship_type}</span></td>
                           <td><strong>{r.related_asset_id}</strong> — {r.related_asset_name}</td>
-                          <td className="small">{r.description || '—'}</td>
+                          <td className="small">{r.description || '\u2014'}</td>
                           <td>
                             <button
                               type="button"

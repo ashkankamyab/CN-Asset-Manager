@@ -3,6 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import TopNavbar from '../components/TopNavbar';
 import { useAccount, useAccounts, useCreateAccount, useUpdateAccount } from '../api/accounts';
 
+const CLOUD_PROVIDERS = [
+  { value: 'AWS', label: 'Amazon Web Services (AWS)' },
+  { value: 'AZURE', label: 'Microsoft Azure' },
+];
+
 const ACCOUNT_TYPES = [
   { value: 'MANAGEMENT', label: 'Management Account' },
   { value: 'MEMBER', label: 'Member Account' },
@@ -43,6 +48,29 @@ const AWS_REGION_GROUPS = [
   },
 ];
 
+const AZURE_REGION_GROUPS = [
+  {
+    label: 'Americas',
+    accent: 'region-group-na',
+    regions: ['eastus', 'eastus2', 'westus', 'westus2', 'westus3', 'centralus', 'northcentralus', 'southcentralus', 'canadacentral', 'canadaeast', 'brazilsouth'],
+  },
+  {
+    label: 'Europe',
+    accent: 'region-group-eu',
+    regions: ['northeurope', 'westeurope', 'uksouth', 'ukwest', 'francecentral', 'germanywestcentral', 'norwayeast', 'swedencentral', 'switzerlandnorth'],
+  },
+  {
+    label: 'Asia Pacific',
+    accent: 'region-group-ap',
+    regions: ['eastasia', 'southeastasia', 'japaneast', 'japanwest', 'australiaeast', 'australiasoutheast', 'centralindia', 'koreacentral'],
+  },
+  {
+    label: 'Middle East & Africa',
+    accent: 'region-group-af',
+    regions: ['uaenorth', 'southafricanorth', 'qatarcentral'],
+  },
+];
+
 export default function AccountFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = !!id;
@@ -58,14 +86,13 @@ export default function AccountFormPage() {
   ) || [];
 
   const [form, setForm] = useState({
-    account_id: '',
+    cloud_provider: 'AWS' as 'AWS' | 'AZURE',
+    account_identifier: '',
     account_name: '',
     account_type: 'MEMBER',
     environment: 'DEVELOPMENT',
-    organization_role_name: 'OrganizationAccountAccessRole',
     is_active: true,
-    aws_access_key_id: '',
-    aws_secret_access_key: '',
+    credentials: {} as Record<string, string>,
     management_account: '' as string | null,
     discovery_regions: [] as string[],
   });
@@ -74,14 +101,13 @@ export default function AccountFormPage() {
   useEffect(() => {
     if (existing && isEdit) {
       setForm({
-        account_id: existing.account_id,
+        cloud_provider: existing.cloud_provider || 'AWS',
+        account_identifier: existing.account_identifier,
         account_name: existing.account_name,
         account_type: existing.account_type,
         environment: existing.environment,
-        organization_role_name: existing.organization_role_name,
         is_active: existing.is_active,
-        aws_access_key_id: existing.aws_access_key_id || '',
-        aws_secret_access_key: '',
+        credentials: existing.credentials || {},
         management_account: existing.management_account || '',
         discovery_regions: existing.discovery_regions || [],
       });
@@ -92,25 +118,28 @@ export default function AccountFormPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
+  function setCredential(key: string, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      credentials: { ...prev.credentials, [key]: value },
+    }));
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrors({});
-
-    // Client-side validation
-    if (form.account_id.length !== 12 || !/^\d{12}$/.test(form.account_id)) {
-      setErrors({ account_id: ['Account ID must be exactly 12 digits.'] });
-      return;
-    }
 
     const payload: Record<string, unknown> = { ...form };
     // Send null instead of empty string for FK
     if (!payload.management_account) {
       payload.management_account = null;
     }
-    // Only send secret key if user entered a new value
-    if (!payload.aws_secret_access_key) {
-      delete payload.aws_secret_access_key;
+    // Clean up empty credential values
+    const creds = { ...(payload.credentials as Record<string, string>) };
+    for (const key of Object.keys(creds)) {
+      if (!creds[key]) delete creds[key];
     }
+    payload.credentials = Object.keys(creds).length > 0 ? creds : {};
 
     const mutation = isEdit ? updateAccount : createAccount;
     mutation.mutate(payload, {
@@ -127,7 +156,7 @@ export default function AccountFormPage() {
   if (isEdit && loadingExisting) {
     return (
       <>
-        <TopNavbar breadcrumbs={[{ label: 'AWS Accounts', href: '/accounts' }, { label: 'Loading...' }]} />
+        <TopNavbar breadcrumbs={[{ label: 'Cloud Accounts', href: '/accounts' }, { label: 'Loading...' }]} />
         <div className="text-center py-5">
           <div className="spinner-border" role="status" />
         </div>
@@ -138,12 +167,15 @@ export default function AccountFormPage() {
   const title = isEdit ? `Edit ${existing?.account_name || ''}` : 'Add Account';
   const isPending = createAccount.isPending || updateAccount.isPending;
   const isManagement = form.account_type === 'MANAGEMENT';
+  const isAWS = form.cloud_provider === 'AWS';
+  const isAzure = form.cloud_provider === 'AZURE';
+  const regionGroups = isAzure ? AZURE_REGION_GROUPS : AWS_REGION_GROUPS;
 
   return (
     <>
       <TopNavbar
         breadcrumbs={[
-          { label: 'AWS Accounts', href: '/accounts' },
+          { label: 'Cloud Accounts', href: '/accounts' },
           { label: title },
         ]}
       />
@@ -154,22 +186,45 @@ export default function AccountFormPage() {
             <div className="card-header"><strong>{title}</strong></div>
             <div className="card-body">
               <form onSubmit={handleSubmit}>
+                {/* Provider Selection */}
+                <div className="form-section">
+                  <div className="form-section-title">Cloud Provider</div>
+                  <div className="mb-3">
+                    <label className="form-label">Provider *</label>
+                    <select
+                      className="form-select"
+                      value={form.cloud_provider}
+                      onChange={(e) => {
+                        set('cloud_provider', e.target.value);
+                        set('discovery_regions', []);
+                        set('credentials', {});
+                      }}
+                      disabled={isEdit}
+                    >
+                      {CLOUD_PROVIDERS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
+                    {isEdit && <div className="form-text">Provider cannot be changed after creation.</div>}
+                  </div>
+                </div>
+
                 {/* Account Info */}
                 <div className="form-section">
                   <div className="form-section-title">Account Info</div>
                   <div className="mb-3">
-                    <label className="form-label">Account ID *</label>
+                    <label className="form-label">{isAWS ? 'Account ID' : 'Subscription ID'} *</label>
                     <input
                       type="text"
-                      className={`form-control${errors.account_id ? ' is-invalid' : ''}`}
-                      value={form.account_id}
-                      onChange={(e) => set('account_id', e.target.value)}
-                      placeholder="123456789012"
-                      maxLength={12}
+                      className={`form-control${errors.account_identifier ? ' is-invalid' : ''}`}
+                      value={form.account_identifier}
+                      onChange={(e) => set('account_identifier', e.target.value)}
+                      placeholder={isAWS ? '123456789012' : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'}
+                      maxLength={isAWS ? 12 : 36}
                       required
                     />
-                    {errors.account_id && <div className="invalid-feedback">{errors.account_id.join(', ')}</div>}
-                    <div className="form-text">12-digit AWS account ID</div>
+                    {errors.account_identifier && <div className="invalid-feedback">{errors.account_identifier.join(', ')}</div>}
+                    <div className="form-text">{isAWS ? '12-digit AWS account ID' : 'Azure subscription ID (UUID)'}</div>
                   </div>
 
                   <div className="mb-3">
@@ -179,7 +234,7 @@ export default function AccountFormPage() {
                       className={`form-control${errors.account_name ? ' is-invalid' : ''}`}
                       value={form.account_name}
                       onChange={(e) => set('account_name', e.target.value)}
-                      placeholder="my-aws-account"
+                      placeholder={isAWS ? 'my-aws-account' : 'my-azure-subscription'}
                       required
                     />
                     {errors.account_name && <div className="invalid-feedback">{errors.account_name.join(', ')}</div>}
@@ -208,7 +263,7 @@ export default function AccountFormPage() {
                 {/* Discovery Regions */}
                 <div className="form-section">
                   <div className="form-section-title">Discovery Regions</div>
-                  {AWS_REGION_GROUPS.map((group) => (
+                  {regionGroups.map((group) => (
                     <div key={group.label} className={`region-group ${group.accent} mb-3`}>
                       <div className="small fw-semibold mb-1" style={{ color: 'var(--color-text-secondary)' }}>{group.label}</div>
                       <div className="row row-cols-2 row-cols-md-3 g-1">
@@ -238,25 +293,24 @@ export default function AccountFormPage() {
                   ))}
                   <div className="form-text">
                     {form.discovery_regions.length === 0
-                      ? 'No regions selected — uses global default regions.'
+                      ? 'No regions selected \u2014 uses global default regions.'
                       : `${form.discovery_regions.length} region(s) selected.`}
                   </div>
                 </div>
 
                 {/* Credentials */}
-                {isManagement && (
+                {isAWS && isManagement && (
                   <div className="form-section">
-                    <div className="form-section-title">Credentials</div>
+                    <div className="form-section-title">AWS Credentials</div>
                     <div className="mb-3">
                       <label className="form-label">AWS Access Key ID</label>
                       <input
                         type="text"
-                        className={`form-control${errors.aws_access_key_id ? ' is-invalid' : ''}`}
-                        value={form.aws_access_key_id}
-                        onChange={(e) => set('aws_access_key_id', e.target.value)}
+                        className={`form-control${errors.credentials ? ' is-invalid' : ''}`}
+                        value={form.credentials.aws_access_key_id || ''}
+                        onChange={(e) => setCredential('aws_access_key_id', e.target.value)}
                         placeholder="AKIA..."
                       />
-                      {errors.aws_access_key_id && <div className="invalid-feedback">{errors.aws_access_key_id.join(', ')}</div>}
                       <div className="form-text">Leave blank to use the host machine's default credentials</div>
                     </div>
 
@@ -264,18 +318,68 @@ export default function AccountFormPage() {
                       <label className="form-label">AWS Secret Access Key</label>
                       <input
                         type="password"
-                        className={`form-control${errors.aws_secret_access_key ? ' is-invalid' : ''}`}
-                        value={form.aws_secret_access_key}
-                        onChange={(e) => set('aws_secret_access_key', e.target.value)}
+                        className="form-control"
+                        value={form.credentials.aws_secret_access_key || ''}
+                        onChange={(e) => setCredential('aws_secret_access_key', e.target.value)}
                         placeholder={isEdit ? '(unchanged)' : ''}
                       />
-                      {errors.aws_secret_access_key && <div className="invalid-feedback">{errors.aws_secret_access_key.join(', ')}</div>}
                       {isEdit && <div className="form-text">Leave blank to keep the existing secret key</div>}
                     </div>
                   </div>
                 )}
 
-                {!isManagement && (
+                {isAzure && (
+                  <div className="form-section">
+                    <div className="form-section-title">Azure Credentials</div>
+                    <div className="mb-3">
+                      <label className="form-label">Tenant ID *</label>
+                      <input
+                        type="text"
+                        className={`form-control${errors.credentials ? ' is-invalid' : ''}`}
+                        value={form.credentials.tenant_id || ''}
+                        onChange={(e) => setCredential('tenant_id', e.target.value)}
+                        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                      />
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label">Client ID *</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={form.credentials.client_id || ''}
+                        onChange={(e) => setCredential('client_id', e.target.value)}
+                        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                      />
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label">Client Secret *</label>
+                      <input
+                        type="password"
+                        className="form-control"
+                        value={form.credentials.client_secret || ''}
+                        onChange={(e) => setCredential('client_secret', e.target.value)}
+                        placeholder={isEdit ? '(unchanged)' : ''}
+                      />
+                      {isEdit && <div className="form-text">Leave blank to keep the existing secret</div>}
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label">Subscription ID</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={form.credentials.subscription_id || ''}
+                        onChange={(e) => setCredential('subscription_id', e.target.value)}
+                        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                      />
+                      <div className="form-text">If different from the Account ID above</div>
+                    </div>
+                  </div>
+                )}
+
+                {isAWS && !isManagement && (
                   <div className="form-section">
                     <div className="form-section-title">Organization</div>
                     <div className="mb-3">
@@ -285,9 +389,9 @@ export default function AccountFormPage() {
                         value={form.management_account || ''}
                         onChange={(e) => set('management_account', e.target.value || null)}
                       >
-                        <option value="">— None (use default credentials) —</option>
+                        <option value="">{'\u2014'} None (use default credentials) {'\u2014'}</option>
                         {managementAccounts.map((a) => (
-                          <option key={a.id} value={a.id}>{a.account_name} ({a.account_id})</option>
+                          <option key={a.id} value={a.id}>{a.account_name} ({a.account_identifier})</option>
                         ))}
                       </select>
                       {errors.management_account && <div className="invalid-feedback">{errors.management_account.join(', ')}</div>}
@@ -298,8 +402,9 @@ export default function AccountFormPage() {
                       <input
                         type="text"
                         className="form-control"
-                        value={form.organization_role_name}
-                        onChange={(e) => set('organization_role_name', e.target.value)}
+                        value={form.credentials.organization_role_name || ''}
+                        onChange={(e) => setCredential('organization_role_name', e.target.value)}
+                        placeholder="OrganizationAccountAccessRole"
                       />
                     </div>
                   </div>

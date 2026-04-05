@@ -7,9 +7,9 @@ logger = logging.getLogger(__name__)
 
 
 def run_discovery(account_id=None, user=None):
-    """Run AWS resource discovery. If account_id is None, discover all active accounts."""
+    """Run cloud resource discovery. If account_id is None, discover all active accounts."""
     job = DiscoveryJob.objects.create(
-        aws_account_id=account_id,
+        cloud_account_id=account_id,
         status=DiscoveryJob.Status.PENDING,
         triggered_by=user,
     )

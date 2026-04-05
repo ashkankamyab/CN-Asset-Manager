@@ -1,9 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import client from './client';
-import type { AWSAccount, PaginatedResponse } from '../types';
+import type { CloudAccount, PaginatedResponse } from '../types';
 
 export function useAccounts() {
-  return useQuery<PaginatedResponse<AWSAccount>>({
+  return useQuery<PaginatedResponse<CloudAccount>>({
     queryKey: ['accounts'],
     queryFn: async () => {
       const { data } = await client.get('/accounts/');
@@ -13,7 +13,7 @@ export function useAccounts() {
 }
 
 export function useAccount(id: string) {
-  return useQuery<AWSAccount>({
+  return useQuery<CloudAccount>({
     queryKey: ['account', id],
     queryFn: async () => {
       const { data } = await client.get(`/accounts/${id}/`);

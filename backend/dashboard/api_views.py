@@ -2,7 +2,7 @@ from django.db.models import Count, Q, Sum
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import AWSAccount
+from accounts.models import CloudAccount
 from assets.models import Asset, DiscoveryJob
 
 
@@ -11,7 +11,7 @@ class DashboardView(APIView):
         active_assets = Asset.objects.exclude(status=Asset.Status.DECOMMISSIONED)
 
         total_assets = active_assets.count()
-        total_accounts = AWSAccount.objects.filter(is_active=True).count()
+        total_accounts = CloudAccount.objects.filter(is_active=True).count()
         critical_assets = active_assets.filter(
             criticality=Asset.Criticality.CRITICAL
         ).count()
@@ -28,8 +28,15 @@ class DashboardView(APIView):
         )
 
         by_service = list(
-            active_assets.exclude(aws_service_type='')
-            .values('aws_service_type')
+            active_assets.exclude(service_type='')
+            .values('service_type')
+            .annotate(count=Count('id'))
+            .order_by('-count')
+        )
+
+        by_provider = list(
+            active_assets.exclude(cloud_provider='')
+            .values('cloud_provider')
             .annotate(count=Count('id'))
             .order_by('-count')
         )
@@ -47,7 +54,7 @@ class DashboardView(APIView):
         )
 
         accounts = list(
-            AWSAccount.objects.filter(is_active=True)
+            CloudAccount.objects.filter(is_active=True)
             .annotate(
                 asset_count=Count(
                     'assets',
@@ -55,12 +62,11 @@ class DashboardView(APIView):
                 )
             )
             .values(
-                'id', 'account_name', 'account_id', 'environment',
-                'last_discovery_at', 'asset_count',
+                'id', 'account_name', 'account_identifier', 'cloud_provider',
+                'environment', 'last_discovery_at', 'asset_count',
                 'estimated_monthly_cost', 'previous_month_cost', 'cost_updated_at',
             )
         )
-        # Convert UUID/Decimal to JSON-friendly types
         for acct in accounts:
             acct['id'] = str(acct['id'])
             for field in ('estimated_monthly_cost', 'previous_month_cost'):
@@ -70,24 +76,24 @@ class DashboardView(APIView):
                 acct['cost_updated_at'] = acct['cost_updated_at'].isoformat()
 
         total_monthly_cost = (
-            AWSAccount.objects.filter(is_active=True)
+            CloudAccount.objects.filter(is_active=True)
             .aggregate(total=Sum('estimated_monthly_cost'))['total']
         )
         total_previous_month_cost = (
-            AWSAccount.objects.filter(is_active=True)
+            CloudAccount.objects.filter(is_active=True)
             .aggregate(total=Sum('previous_month_cost'))['total']
         )
 
         recent_jobs_qs = (
             DiscoveryJob.objects
-            .select_related('aws_account', 'triggered_by')
+            .select_related('cloud_account', 'triggered_by')
             .all()[:10]
         )
         recent_jobs = []
         for job in recent_jobs_qs:
             recent_jobs.append({
                 'id': str(job.id),
-                'aws_account_name': job.aws_account.account_name if job.aws_account else '',
+                'cloud_account_name': job.cloud_account.account_name if job.cloud_account else '',
                 'status': job.status,
                 'resources_discovered': job.resources_discovered,
                 'started_at': job.started_at.isoformat() if job.started_at else None,
@@ -103,6 +109,7 @@ class DashboardView(APIView):
             'total_previous_month_cost': str(total_previous_month_cost) if total_previous_month_cost else None,
             'by_type': by_type,
             'by_service': by_service,
+            'by_provider': by_provider,
             'by_criticality': by_criticality,
             'by_status': by_status,
             'accounts': accounts,

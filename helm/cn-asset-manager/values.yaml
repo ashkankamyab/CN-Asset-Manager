@@ -17,6 +17,12 @@ app:
   csrfTrustedOrigins: ""
   corsAllowedOrigins: ""
 
+# --- Initial admin user (created on first startup if no superadmin exists) ---
+admin:
+  username: "admin"
+  password: "ChangeMe!"
+  email: "admin@example.com"
+
 # --- Database ---
 database:
   type: postgres          # postgres | mysql | sqlite

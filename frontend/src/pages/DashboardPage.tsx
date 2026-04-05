@@ -7,7 +7,7 @@ import TopNavbar from '../components/TopNavbar';
 import { useDashboard } from '../api/dashboard';
 import { useTheme } from '../contexts/ThemeContext';
 
-/* ── colour palettes ─────────────────────────────────── */
+/* -- colour palettes ---------------------------------------- */
 const CRITICALITY_COLORS: Record<string, string> = {
   CRITICAL: '#ef4444',
   HIGH: '#f97316',
@@ -34,20 +34,20 @@ const CHART_PALETTE = [
   '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b',
 ];
 
-/* ── helpers ──────────────────────────────────────────── */
+/* -- helpers ------------------------------------------------- */
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
 function formatDuration(seconds: number | null) {
-  if (seconds == null) return '—';
+  if (seconds == null) return '\u2014';
   if (seconds < 60) return `${Math.round(seconds)}s`;
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 }
 
 function formatCost(value: string | null) {
-  if (!value) return '—';
+  if (!value) return '\u2014';
   const num = parseFloat(value);
   return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -56,7 +56,7 @@ function formatNumber(n: number) {
   return n.toLocaleString();
 }
 
-/* ── Stat Card ───────────────────────────────────────── */
+/* -- Stat Card ---------------------------------------------- */
 function StatCard({ icon, label, value, accent, sub }: {
   icon: string; label: string; value: string | number; accent: string; sub?: string;
 }) {
@@ -74,7 +74,7 @@ function StatCard({ icon, label, value, accent, sub }: {
   );
 }
 
-/* ── Dashboard ───────────────────────────────────────── */
+/* -- Dashboard ---------------------------------------------- */
 export default function DashboardPage() {
   const { data, isLoading, error } = useDashboard();
   const { resolved: theme } = useTheme();
@@ -114,7 +114,7 @@ export default function DashboardPage() {
     <>
       <TopNavbar breadcrumbs={[{ label: 'Dashboard' }]} />
 
-      {/* ── Stat Cards ─────────────────────────────────── */}
+      {/* -- Stat Cards ---------------------------------------- */}
       <div className="dash-stats-row">
         <StatCard
           icon="bi-hdd-stack"
@@ -124,7 +124,7 @@ export default function DashboardPage() {
         />
         <StatCard
           icon="bi-cloud"
-          label="AWS Accounts"
+          label="Cloud Accounts"
           value={data.total_accounts}
           accent="#06b6d4"
         />
@@ -143,13 +143,13 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* ── Charts Row ─────────────────────────────────── */}
+      {/* -- Charts Row ---------------------------------------- */}
       <div className="row g-4 mb-4">
-        {/* Bar Chart — Assets by Service */}
+        {/* Bar Chart -- Assets by Service */}
         <div className="col-lg-8">
           <div className="dash-card">
             <div className="dash-card-header">
-              <h6 className="dash-card-title">Assets by AWS Service</h6>
+              <h6 className="dash-card-title">Assets by Service</h6>
             </div>
             <div className="dash-card-body">
               {data.by_service.length > 0 ? (
@@ -167,7 +167,7 @@ export default function DashboardPage() {
                     </defs>
                     <CartesianGrid vertical={false} strokeDasharray="3 3" stroke={isDark ? '#2d3039' : '#f1f5f9'} />
                     <XAxis
-                      dataKey="aws_service_type"
+                      dataKey="service_type"
                       tick={{ fontSize: 10, fill: '#94a3b8' }}
                       axisLine={false}
                       tickLine={false}
@@ -199,13 +199,13 @@ export default function DashboardPage() {
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
-                <p className="text-muted mb-0">No AWS assets discovered yet.</p>
+                <p className="text-muted mb-0">No cloud assets discovered yet.</p>
               )}
             </div>
           </div>
         </div>
 
-        {/* Right Column — Criticality donut + Asset type bars */}
+        {/* Right Column -- Criticality donut + Asset type bars */}
         <div className="col-lg-4 d-flex flex-column gap-4">
           {/* Criticality Donut */}
           <div className="dash-card flex-fill">
@@ -271,7 +271,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Asset Types — horizontal bars */}
+          {/* Asset Types -- horizontal bars */}
           {data.by_type.length > 0 && (
             <div className="dash-card flex-fill">
               <div className="dash-card-header">
@@ -302,16 +302,17 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ── AWS Accounts ───────────────────────────────── */}
+      {/* -- Cloud Accounts ------------------------------------ */}
       <div className="dash-card mb-4">
         <div className="dash-card-header">
-          <h6 className="dash-card-title">AWS Accounts Summary</h6>
+          <h6 className="dash-card-title">Cloud Accounts Summary</h6>
         </div>
         <div className="table-responsive">
           <table className="table dash-table mb-0">
             <thead>
               <tr>
                 <th>Account Name</th>
+                <th>Provider</th>
                 <th>Environment</th>
                 <th>Assets</th>
                 <th className="text-end">Current Month</th>
@@ -326,6 +327,9 @@ export default function DashboardPage() {
                     <Link to="/accounts" className="dash-link">{acct.account_name}</Link>
                   </td>
                   <td>
+                    <span className="badge badge-soft-blue">{acct.cloud_provider}</span>
+                  </td>
+                  <td>
                     <span className={`badge ${ENV_BADGE[acct.environment] || 'bg-secondary'}`}>
                       {acct.environment}
                     </span>
@@ -338,7 +342,7 @@ export default function DashboardPage() {
               ))}
               {data.accounts.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="text-muted text-center py-4">
+                  <td colSpan={7} className="text-muted text-center py-4">
                     No accounts configured.
                   </td>
                 </tr>
@@ -348,7 +352,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* ── Recent Discovery Jobs ──────────────────────── */}
+      {/* -- Recent Discovery Jobs ----------------------------- */}
       <div className="dash-card mb-4">
         <div className="dash-card-header">
           <h6 className="dash-card-title">Recent Discovery Jobs</h6>
@@ -373,7 +377,7 @@ export default function DashboardPage() {
                       {job.id.slice(0, 8)}
                     </Link>
                   </td>
-                  <td>{job.aws_account_name || 'All Accounts'}</td>
+                  <td>{job.cloud_account_name || 'All Accounts'}</td>
                   <td>
                     <span className={`badge ${STATUS_BADGE[job.status] || 'badge-status-pending'}`}>
                       {job.status === 'RUNNING' && (

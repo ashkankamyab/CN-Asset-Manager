@@ -83,7 +83,7 @@ export interface AutocompleteResult {
   id: string;
   asset_id: string;
   name: string;
-  aws_service_type: string;
+  service_type: string;
 }
 
 export async function searchAssets(q: string): Promise<AutocompleteResult[]> {

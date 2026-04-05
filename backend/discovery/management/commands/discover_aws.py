@@ -1,31 +1,39 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from accounts.models import AWSAccount
+from accounts.models import CloudAccount
 from assets.models import DiscoveryJob
-from discovery.aws_discoverer import AWSResourceDiscoverer
+from discovery.discoverer_factory import get_discoverer
 
 
 class Command(BaseCommand):
-    help = 'Discover AWS resources across accounts'
+    help = 'Discover cloud resources across accounts'
 
     def add_arguments(self, parser):
-        parser.add_argument('--account-id', type=str, help='Specific AWS account ID (12 digits)')
+        parser.add_argument('--account-id', type=str, help='Specific account identifier')
+        parser.add_argument(
+            '--provider', type=str, choices=['aws', 'azure'],
+            help='Filter by cloud provider',
+        )
         parser.add_argument('--dry-run', action='store_true', help='Count resources without saving')
 
     def handle(self, *args, **options):
         account_id_filter = options.get('account_id')
+        provider_filter = options.get('provider')
         dry_run = options.get('dry_run', False)
 
+        accounts = CloudAccount.objects.filter(is_active=True)
+
         if account_id_filter:
-            accounts = AWSAccount.objects.filter(account_id=account_id_filter, is_active=True)
+            accounts = accounts.filter(account_identifier=account_id_filter)
             if not accounts.exists():
-                raise CommandError(f'No active account found with ID {account_id_filter}')
-        else:
-            accounts = AWSAccount.objects.filter(is_active=True)
+                raise CommandError(f'No active account found with identifier {account_id_filter}')
+
+        if provider_filter:
+            accounts = accounts.filter(cloud_provider=provider_filter.upper())
 
         if not accounts.exists():
-            self.stderr.write('No active AWS accounts configured.')
+            self.stderr.write('No active cloud accounts configured.')
             return
 
         job = None
@@ -40,9 +48,12 @@ class Command(BaseCommand):
         total_updated = 0
 
         for account in accounts:
-            self.stdout.write(f'\nDiscovering: {account.account_name} ({account.account_id})')
+            self.stdout.write(
+                f'\nDiscovering: {account.account_name} '
+                f'({account.account_identifier}) [{account.cloud_provider}]'
+            )
             try:
-                discoverer = AWSResourceDiscoverer(account)
+                discoverer = get_discoverer(account)
                 resources = discoverer.discover_all_resources()
                 self.stdout.write(f'  Found {len(resources)} resources')
 
@@ -50,7 +61,7 @@ class Command(BaseCommand):
                     total_discovered += len(resources)
                     by_service = {}
                     for r in resources:
-                        svc = r.get('aws_service_type', 'OTHER')
+                        svc = r.get('service_type', 'OTHER')
                         by_service[svc] = by_service.get(svc, 0) + 1
                     for svc, count in sorted(by_service.items()):
                         self.stdout.write(f'    {svc}: {count}')

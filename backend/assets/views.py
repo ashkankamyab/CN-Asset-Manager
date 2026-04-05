@@ -18,7 +18,7 @@ class AssetListView(LoginRequiredMixin, ListView):
     paginate_by = 50
 
     def get_queryset(self):
-        qs = Asset.objects.exclude(status=Asset.Status.DECOMMISSIONED).select_related('aws_account', 'category')
+        qs = Asset.objects.exclude(status=Asset.Status.DECOMMISSIONED).select_related('cloud_account', 'category')
         form = AssetFilterForm(self.request.GET)
         if form.is_valid():
             search = form.cleaned_data.get('search')
@@ -26,26 +26,26 @@ class AssetListView(LoginRequiredMixin, ListView):
                 qs = qs.filter(
                     Q(name__icontains=search)
                     | Q(asset_id__icontains=search)
-                    | Q(aws_resource_id__icontains=search)
-                    | Q(aws_resource_arn__icontains=search)
+                    | Q(cloud_resource_id__icontains=search)
+                    | Q(cloud_resource_identifier__icontains=search)
                 )
             if form.cleaned_data.get('asset_type'):
                 qs = qs.filter(asset_type=form.cleaned_data['asset_type'])
-            if form.cleaned_data.get('aws_service_type'):
-                qs = qs.filter(aws_service_type=form.cleaned_data['aws_service_type'])
+            if form.cleaned_data.get('service_type'):
+                qs = qs.filter(service_type=form.cleaned_data['service_type'])
             if form.cleaned_data.get('criticality'):
                 qs = qs.filter(criticality=form.cleaned_data['criticality'])
             if form.cleaned_data.get('status'):
                 qs = qs.filter(status=form.cleaned_data['status'])
-            if form.cleaned_data.get('aws_account'):
-                qs = qs.filter(aws_account_id=form.cleaned_data['aws_account'])
-            if form.cleaned_data.get('aws_region'):
-                qs = qs.filter(aws_region=form.cleaned_data['aws_region'])
+            if form.cleaned_data.get('cloud_account'):
+                qs = qs.filter(cloud_account_id=form.cleaned_data['cloud_account'])
+            if form.cleaned_data.get('cloud_region'):
+                qs = qs.filter(cloud_region=form.cleaned_data['cloud_region'])
 
         sort = self.request.GET.get('sort', '-created_at')
         allowed_sorts = [
             'asset_id', '-asset_id', 'name', '-name', 'criticality', '-criticality',
-            'status', '-status', 'aws_service_type', '-aws_service_type',
+            'status', '-status', 'service_type', '-service_type',
             'created_at', '-created_at', 'last_seen_at', '-last_seen_at',
         ]
         if sort in allowed_sorts:
@@ -57,13 +57,13 @@ class AssetListView(LoginRequiredMixin, ListView):
         ctx['filter_form'] = AssetFilterForm(self.request.GET)
         ctx['bulk_form'] = BulkUpdateForm()
         ctx['current_sort'] = self.request.GET.get('sort', '-created_at')
-        from accounts.models import AWSAccount
-        ctx['aws_accounts'] = AWSAccount.objects.filter(is_active=True)
+        from accounts.models import CloudAccount
+        ctx['cloud_accounts'] = CloudAccount.objects.filter(is_active=True)
         ctx['regions'] = (
-            Asset.objects.exclude(aws_region='')
-            .values_list('aws_region', flat=True)
+            Asset.objects.exclude(cloud_region='')
+            .values_list('cloud_region', flat=True)
             .distinct()
-            .order_by('aws_region')
+            .order_by('cloud_region')
         )
         return ctx
 
@@ -121,7 +121,6 @@ class AssetBulkUpdateView(AdminRequiredMixin, View):
         if form.is_valid():
             ids = [i.strip() for i in form.cleaned_data['asset_ids'].split(',') if i.strip()]
             assets = Asset.objects.filter(pk__in=ids)
-            update_fields = []
             if form.cleaned_data.get('owner'):
                 assets.update(owner=form.cleaned_data['owner'])
             if form.cleaned_data.get('criticality'):

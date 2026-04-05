@@ -9,7 +9,7 @@ export default function Sidebar() {
   const links = [
     { to: '/', icon: 'bi-speedometer2', label: 'Dashboard' },
     { to: '/assets', icon: 'bi-hdd-stack', label: 'Assets' },
-    { to: '/accounts', icon: 'bi-cloud', label: 'AWS Accounts' },
+    { to: '/accounts', icon: 'bi-cloud', label: 'Cloud Accounts' },
     { to: '/discovery', icon: 'bi-search', label: 'Discovery' },
     ...(isAdmin ? [{ to: '/settings', icon: 'bi-gear', label: 'Settings' }] : []),
   ];
