@@ -1,5 +1,6 @@
 """Fetch per-subscription costs from Azure Cost Management."""
 import logging
+import time
 from datetime import date, datetime, timedelta, timezone as tz
 from decimal import Decimal
 
@@ -8,6 +9,10 @@ from django.utils import timezone
 from .base import BaseCostProvider
 
 logger = logging.getLogger(__name__)
+
+# Azure Cost Management allows roughly 1 QPS per client; we space queries to stay under.
+INTER_QUERY_DELAY_SECONDS = 2
+MAX_RETRIES = 4
 
 
 class AzureCostProvider(BaseCostProvider):
@@ -44,6 +49,7 @@ class AzureCostProvider(BaseCostProvider):
                     datetime(current_month_start.year, current_month_start.month, current_month_start.day, tzinfo=tz.utc),
                     datetime(today.year, today.month, today.day, 23, 59, 59, tzinfo=tz.utc),
                 )
+                time.sleep(INTER_QUERY_DELAY_SECONDS)
                 previous_cost = self._query_cost(
                     client, scope,
                     datetime(prev_month_start.year, prev_month_start.month, prev_month_start.day, tzinfo=tz.utc),
@@ -65,34 +71,68 @@ class AzureCostProvider(BaseCostProvider):
         return {'updated': updated}
 
     def _query_cost(self, client, scope, start, end):
-        """Query Azure Cost Management for total cost in a time period."""
+        """Query Azure Cost Management for total cost in a time period.
+
+        Cost Management throttles aggressively (~1 QPS per client). On 429 we
+        honor the Retry-After hint and back off; the SDK does not retry 429
+        for this resource by default.
+        """
+        from azure.core.exceptions import HttpResponseError
         from azure.mgmt.costmanagement.models import (
             QueryDefinition, QueryTimePeriod, QueryDataset,
             QueryAggregation, TimeframeType, ExportType, GranularityType,
         )
 
-        try:
-            query = QueryDefinition(
-                type=ExportType.ACTUAL_COST,
-                timeframe=TimeframeType.CUSTOM,
-                time_period=QueryTimePeriod(from_property=start, to=end),
-                dataset=QueryDataset(
-                    granularity=GranularityType.DAILY,
-                    aggregation={
-                        'totalCost': QueryAggregation(
-                            name='Cost',
-                            function='Sum',
-                        ),
-                    },
-                ),
-            )
-            result = client.query.usage(scope=scope, parameters=query)
-            rows = result.rows or []
-            if rows:
-                # Daily granularity returns one row per day — sum them
-                total = sum(Decimal(str(row[0])) for row in rows)
-                return total
-            return Decimal('0')
-        except Exception as e:
-            logger.error(f"Azure cost query failed for {scope}: {e}")
-            return None
+        query = QueryDefinition(
+            type=ExportType.ACTUAL_COST,
+            timeframe=TimeframeType.CUSTOM,
+            time_period=QueryTimePeriod(from_property=start, to=end),
+            dataset=QueryDataset(
+                granularity=GranularityType.DAILY,
+                aggregation={
+                    'totalCost': QueryAggregation(
+                        name='Cost',
+                        function='Sum',
+                    ),
+                },
+            ),
+        )
+
+        for attempt in range(MAX_RETRIES):
+            try:
+                result = client.query.usage(scope=scope, parameters=query)
+                rows = result.rows or []
+                if rows:
+                    return sum(Decimal(str(row[0])) for row in rows)
+                return Decimal('0')
+            except HttpResponseError as e:
+                if e.status_code == 429 and attempt < MAX_RETRIES - 1:
+                    delay = self._retry_after_seconds(e, attempt)
+                    logger.warning(
+                        "Azure cost 429 for %s (attempt %d/%d) — retrying in %ds",
+                        scope, attempt + 1, MAX_RETRIES, delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                logger.error(f"Azure cost query failed for {scope}: {e}")
+                return None
+            except Exception as e:
+                logger.error(f"Azure cost query failed for {scope}: {e}")
+                return None
+        return None
+
+    @staticmethod
+    def _retry_after_seconds(error, attempt):
+        headers = getattr(getattr(error, 'response', None), 'headers', {}) or {}
+        for key in (
+            'x-ms-ratelimit-microsoft.costmanagement-clienttype-retry-after',
+            'Retry-After',
+            'retry-after',
+        ):
+            val = headers.get(key)
+            if val:
+                try:
+                    return max(int(float(val)), 1)
+                except (TypeError, ValueError):
+                    pass
+        return min(2 ** (attempt + 2), 30)

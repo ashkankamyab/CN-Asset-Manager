@@ -402,16 +402,33 @@ class AzureResourceDiscoverer(BaseResourceDiscoverer):
         return resources
 
     def discover_entra_service_principals(self):
+        # createdDateTime is not in the default $select for /servicePrincipals,
+        # so we explicitly request the fields we use.
+        from msgraph.generated.service_principals.service_principals_request_builder import (
+            ServicePrincipalsRequestBuilder,
+        )
+
         resources = []
         client = self._get_graph_client()
         try:
-            result = self._run_async(client.service_principals.get())
+            query_params = ServicePrincipalsRequestBuilder.ServicePrincipalsRequestBuilderGetQueryParameters(
+                select=[
+                    'id', 'appId', 'displayName', 'servicePrincipalType',
+                    'accountEnabled', 'appOwnerOrganizationId', 'signInAudience',
+                    'tags', 'homepage', 'createdDateTime',
+                ],
+            )
+            req_cfg = ServicePrincipalsRequestBuilder.ServicePrincipalsRequestBuilderGetRequestConfiguration(
+                query_parameters=query_params,
+            )
+            result = self._run_async(client.service_principals.get(request_configuration=req_cfg))
             sps = result.value or [] if result else []
             for sp in sps:
                 # Skip Microsoft first-party apps (noise)
                 if sp.app_owner_organization_id and str(sp.app_owner_organization_id) == 'f8cdef31-a31e-4b4a-93e4-5f571e91255a':
                     continue
 
+                created = getattr(sp, 'created_date_time', None)
                 resources.append(self._resource(
                     sp.display_name or sp.app_id, 'ENTRA_SP',
                     sp.app_id, sp.id, 'global',
@@ -422,7 +439,7 @@ class AzureResourceDiscoverer(BaseResourceDiscoverer):
                         'service_principal_type': sp.service_principal_type,
                         'account_enabled': sp.account_enabled,
                         'app_owner_organization_id': str(sp.app_owner_organization_id or ''),
-                        'created_at': str(sp.created_date_time or ''),
+                        'created_at': str(created or ''),
                         'sign_in_audience': sp.sign_in_audience,
                         'tags': sp.tags or [],
                     },
