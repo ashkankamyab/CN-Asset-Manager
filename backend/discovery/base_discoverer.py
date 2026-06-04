@@ -67,8 +67,10 @@ class BaseResourceDiscoverer(ABC):
         try:
             asset, created = Asset.objects.update_or_create(defaults=defaults, **lookup)
             if created:
+                # First-discovery only — preserves later manual edits in the UI.
                 asset.discovered_at = now
-                asset.save(update_fields=['discovered_at'])
+                asset.data_classification = account.default_data_classification
+                asset.save(update_fields=['discovered_at', 'data_classification'])
             return asset, created
         except Asset.MultipleObjectsReturned:
             asset = Asset.objects.filter(**lookup).first()

@@ -18,6 +18,14 @@ class CloudAccount(models.Model):
         DEVELOPMENT = 'DEVELOPMENT', 'Development'
         SHARED = 'SHARED', 'Shared Services'
 
+    # Mirrors assets.Asset.DataClassification — duplicated here to avoid a
+    # cross-app import at model-load time.
+    class DataClassification(models.TextChoices):
+        CONFIDENTIAL = 'CONFIDENTIAL', 'Confidential'
+        RESTRICTED_EXTERNAL = 'RESTRICTED_EXTERNAL', 'Restricted External'
+        INTERNAL = 'INTERNAL', 'Internal'
+        PUBLIC = 'PUBLIC', 'Public'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     cloud_provider = models.CharField(
         max_length=10, choices=CloudProvider.choices, default=CloudProvider.AWS
@@ -29,6 +37,12 @@ class CloudAccount(models.Model):
     account_name = models.CharField(max_length=255)
     account_type = models.CharField(max_length=10, choices=AccountType.choices, default=AccountType.MEMBER)
     environment = models.CharField(max_length=20, choices=Environment.choices, default=Environment.DEVELOPMENT)
+    default_data_classification = models.CharField(
+        max_length=25,
+        choices=DataClassification.choices,
+        default=DataClassification.INTERNAL,
+        help_text='Applied to newly-discovered assets on first sight. Later manual edits are preserved.',
+    )
 
     credentials = models.JSONField(
         default=dict, blank=True,

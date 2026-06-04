@@ -30,6 +30,8 @@ export interface CloudAccount {
   management_account: string | null;
   management_account_name: string;
   discovery_regions: string[];
+  default_data_classification: string;
+  default_data_classification_display: string;
   is_active: boolean;
   last_discovery_at: string | null;
   estimated_monthly_cost: string | null;

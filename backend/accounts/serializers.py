@@ -21,6 +21,9 @@ class CloudAccountSerializer(serializers.ModelSerializer):
     management_account_name = serializers.CharField(
         source='management_account.account_name', read_only=True, default=''
     )
+    default_data_classification_display = serializers.CharField(
+        source='get_default_data_classification_display', read_only=True
+    )
 
     class Meta:
         model = CloudAccount
@@ -32,6 +35,7 @@ class CloudAccountSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at', 'asset_count',
             'management_account', 'management_account_name',
             'discovery_regions',
+            'default_data_classification', 'default_data_classification_display',
             'estimated_monthly_cost', 'previous_month_cost', 'cost_updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']

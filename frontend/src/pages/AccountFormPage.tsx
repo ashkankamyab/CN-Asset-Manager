@@ -20,6 +20,13 @@ const ENVIRONMENTS = [
   { value: 'SHARED', label: 'Shared Services' },
 ];
 
+const DATA_CLASSIFICATIONS = [
+  { value: 'CONFIDENTIAL', label: 'Confidential' },
+  { value: 'RESTRICTED_EXTERNAL', label: 'Restricted External' },
+  { value: 'INTERNAL', label: 'Internal' },
+  { value: 'PUBLIC', label: 'Public' },
+];
+
 const AWS_REGION_GROUPS = [
   {
     label: 'North America',
@@ -91,6 +98,7 @@ export default function AccountFormPage() {
     account_name: '',
     account_type: 'MEMBER',
     environment: 'DEVELOPMENT',
+    default_data_classification: 'INTERNAL',
     is_active: true,
     credentials: {} as Record<string, string>,
     management_account: '' as string | null,
@@ -106,6 +114,7 @@ export default function AccountFormPage() {
         account_name: existing.account_name,
         account_type: existing.account_type,
         environment: existing.environment,
+        default_data_classification: existing.default_data_classification || 'INTERNAL',
         is_active: existing.is_active,
         credentials: existing.credentials || {},
         management_account: existing.management_account || '',
@@ -256,6 +265,22 @@ export default function AccountFormPage() {
                           <option key={o.value} value={o.value}>{o.label}</option>
                         ))}
                       </select>
+                    </div>
+                  </div>
+
+                  <div className="row mb-3">
+                    <div className="col-md-6">
+                      <label className="form-label">Default Data Classification</label>
+                      <select
+                        className="form-select"
+                        value={form.default_data_classification}
+                        onChange={(e) => set('default_data_classification', e.target.value)}
+                      >
+                        {DATA_CLASSIFICATIONS.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                      <div className="form-text">Applied to newly-discovered assets on first sight. Existing assets keep their current value.</div>
                     </div>
                   </div>
                 </div>
