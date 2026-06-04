@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import TopNavbar from '../components/TopNavbar';
-import { useAsset, useDecommissionAsset } from '../api/assets';
+import { useAsset, useDecommissionAsset, useDeleteAsset } from '../api/assets';
 import { useAuth } from '../contexts/AuthContext';
 
 const CRITICALITY_BADGE: Record<string, string> = {
@@ -27,6 +28,10 @@ export default function AssetDetailPage() {
   const { isAdmin } = useAuth();
   const { data: asset, isLoading, error } = useAsset(id!);
   const decommission = useDecommissionAsset();
+  const del = useDeleteAsset();
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (isLoading) {
     return (
@@ -52,6 +57,19 @@ export default function AssetDetailPage() {
     if (!confirm(`Decommission "${asset!.name}"?`)) return;
     decommission.mutate(asset!.id, {
       onSuccess: () => navigate('/assets'),
+    });
+  }
+
+  function handleDelete() {
+    setDeleteError(null);
+    del.mutate(asset!.id, {
+      onSuccess: () => navigate('/assets'),
+      onError: (e: unknown) => {
+        const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+          || (e as Error)?.message
+          || 'Delete failed.';
+        setDeleteError(msg);
+      },
     });
   }
 
@@ -81,11 +99,20 @@ export default function AssetDetailPage() {
               <i className="bi bi-pencil"></i> Edit
             </Link>
             <button
-              className="btn btn-sm btn-outline-danger"
+              className="btn btn-sm btn-outline-secondary"
               onClick={handleDecommission}
               disabled={decommission.isPending}
+              title="Mark as decommissioned (reversible)"
             >
-              <i className="bi bi-trash"></i> Decommission
+              <i className="bi bi-archive"></i> Decommission
+            </button>
+            <button
+              className="btn btn-sm btn-outline-danger"
+              onClick={() => { setDeleteConfirm(''); setDeleteError(null); setShowDeleteModal(true); }}
+              disabled={del.isPending}
+              title="Permanently delete (irreversible)"
+            >
+              <i className="bi bi-trash"></i> Delete
             </button>
           </div>
         )}
@@ -281,6 +308,71 @@ export default function AssetDetailPage() {
           </div>
         </div>
       </div>
+
+      {showDeleteModal && (
+        <div
+          className="modal d-block"
+          tabIndex={-1}
+          style={{ background: 'rgba(0,0,0,0.5)' }}
+          onClick={() => !del.isPending && setShowDeleteModal(false)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">
+                  <i className="bi bi-exclamation-triangle text-danger me-2"></i>
+                  Delete asset
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={del.isPending}
+                />
+              </div>
+              <div className="modal-body">
+                <p>
+                  This permanently deletes <strong>{asset.name}</strong> (<code>{asset.asset_id}</code>) and
+                  all its relationships. This cannot be undone.
+                </p>
+                <p className="text-muted small mb-2">
+                  If you only want to mark it as gone, use <em>Decommission</em> instead — it's reversible.
+                </p>
+                <label className="form-label small">
+                  Type the asset ID <code>{asset.asset_id}</code> to confirm:
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={deleteConfirm}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  autoFocus
+                  disabled={del.isPending}
+                />
+                {deleteError && <div className="alert alert-danger mt-2 mb-0 py-2">{deleteError}</div>}
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={del.isPending}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={handleDelete}
+                  disabled={deleteConfirm !== asset.asset_id || del.isPending}
+                >
+                  {del.isPending ? 'Deleting…' : 'Delete permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

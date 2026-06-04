@@ -79,6 +79,18 @@ export function useDecommissionAsset() {
   });
 }
 
+export function useDeleteAsset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await client.delete(`/assets/${id}/`);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['assets'] });
+    },
+  });
+}
+
 export interface AutocompleteResult {
   id: string;
   asset_id: string;
