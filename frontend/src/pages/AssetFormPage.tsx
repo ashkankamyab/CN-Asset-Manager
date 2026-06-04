@@ -223,10 +223,6 @@ export default function AssetFormPage() {
     url: '',
     version: '',
     data_classification: 'INTERNAL',
-    gdpr_relevant: false,
-    contains_personal_data: false,
-    backup_enabled: false,
-    monitoring_enabled: false,
     notes: '',
     category: '',
     ip_addresses: [] as string[],
@@ -261,10 +257,6 @@ export default function AssetFormPage() {
         url: existing.url,
         version: existing.version,
         data_classification: existing.data_classification,
-        gdpr_relevant: existing.gdpr_relevant,
-        contains_personal_data: existing.contains_personal_data,
-        backup_enabled: existing.backup_enabled,
-        monitoring_enabled: existing.monitoring_enabled,
         notes: existing.notes,
         category: existing.category || '',
         ip_addresses: existing.ip_addresses || [],
@@ -418,7 +410,7 @@ export default function AssetFormPage() {
                   </div>
 
                   <div className="row mb-3">
-                    <div className="col-md-4">
+                    <div className="col-md-6">
                       <label className="form-label">Status</label>
                       <select className="form-select" value={form.status as string} onChange={(e) => set('status', e.target.value)}>
                         {filterOpts?.statuses.map((o) => (
@@ -426,18 +418,10 @@ export default function AssetFormPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="col-md-4">
+                    <div className="col-md-6">
                       <label className="form-label">Criticality</label>
                       <select className="form-select" value={form.criticality as string} onChange={(e) => set('criticality', e.target.value)}>
                         {filterOpts?.criticalities.map((o) => (
-                          <option key={o.value} value={o.value}>{o.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-md-4">
-                      <label className="form-label">Data Classification</label>
-                      <select className="form-select" value={form.data_classification as string} onChange={(e) => set('data_classification', e.target.value)}>
-                        {filterOpts?.data_classifications.map((o) => (
                           <option key={o.value} value={o.value}>{o.label}</option>
                         ))}
                       </select>
@@ -560,22 +544,14 @@ export default function AssetFormPage() {
                 {/* Compliance */}
                 <div className="form-section">
                   <div className="form-section-title">Compliance</div>
-                  <div className="mb-3">
-                    <div className="form-check form-check-inline">
-                      <input className="form-check-input" type="checkbox" checked={form.gdpr_relevant as boolean} onChange={(e) => set('gdpr_relevant', e.target.checked)} id="gdpr" />
-                      <label className="form-check-label" htmlFor="gdpr">GDPR Relevant</label>
-                    </div>
-                    <div className="form-check form-check-inline">
-                      <input className="form-check-input" type="checkbox" checked={form.contains_personal_data as boolean} onChange={(e) => set('contains_personal_data', e.target.checked)} id="personal" />
-                      <label className="form-check-label" htmlFor="personal">Contains Personal Data</label>
-                    </div>
-                    <div className="form-check form-check-inline">
-                      <input className="form-check-input" type="checkbox" checked={form.backup_enabled as boolean} onChange={(e) => set('backup_enabled', e.target.checked)} id="backup" />
-                      <label className="form-check-label" htmlFor="backup">Backup Enabled</label>
-                    </div>
-                    <div className="form-check form-check-inline">
-                      <input className="form-check-input" type="checkbox" checked={form.monitoring_enabled as boolean} onChange={(e) => set('monitoring_enabled', e.target.checked)} id="monitoring" />
-                      <label className="form-check-label" htmlFor="monitoring">Monitoring Enabled</label>
+                  <div className="row mb-3">
+                    <div className="col-md-6">
+                      <label className="form-label">Data Classification</label>
+                      <select className="form-select" value={form.data_classification as string} onChange={(e) => set('data_classification', e.target.value)}>
+                        {filterOpts?.data_classifications.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>

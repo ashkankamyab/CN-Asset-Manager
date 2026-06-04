@@ -16,16 +16,6 @@ const STATUS_BADGE: Record<string, string> = {
   UNKNOWN: 'badge-unknown',
 };
 
-function BoolBadge({ value, label }: { value: boolean; label: string }) {
-  return (
-    <span
-      className={`badge me-1 ${value ? 'badge-soft-green' : 'badge-soft-gray'}`}
-    >
-      {value ? 'Yes' : 'No'} — {label}
-    </span>
-  );
-}
-
 function formatDate(iso: string | null) {
   if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
@@ -155,12 +145,6 @@ export default function AssetDetailPage() {
                   <tr><th style={{ width: '40%' }}>Data Classification</th><td>{asset.data_classification_display}</td></tr>
                 </tbody>
               </table>
-              <div className="mt-2">
-                <BoolBadge value={asset.gdpr_relevant} label="GDPR Relevant" />
-                <BoolBadge value={asset.contains_personal_data} label="Personal Data" />
-                <BoolBadge value={asset.backup_enabled} label="Backup" />
-                <BoolBadge value={asset.monitoring_enabled} label="Monitoring" />
-              </div>
             </div>
           </div>
         </div>

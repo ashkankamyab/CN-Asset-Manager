@@ -10,8 +10,7 @@ class AssetForm(forms.ModelForm):
             'name', 'category', 'asset_type', 'status', 'criticality',
             'cloud_account', 'cloud_region', 'cloud_resource_id', 'cloud_resource_identifier',
             'service_type', 'owner', 'department', 'description', 'vendor', 'url', 'version',
-            'data_classification', 'gdpr_relevant', 'contains_personal_data',
-            'backup_enabled', 'monitoring_enabled', 'notes',
+            'data_classification', 'notes',
         ]
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),

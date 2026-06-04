@@ -133,10 +133,6 @@ class Asset(models.Model):
     data_classification = models.CharField(
         max_length=25, choices=DataClassification.choices, default=DataClassification.INTERNAL
     )
-    gdpr_relevant = models.BooleanField(default=False)
-    contains_personal_data = models.BooleanField(default=False)
-    backup_enabled = models.BooleanField(default=False)
-    monitoring_enabled = models.BooleanField(default=False)
 
     notes = models.TextField(blank=True, default='')
 

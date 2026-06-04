@@ -71,10 +71,6 @@
       <div class="card-body">
         <table class="table table-sm table-borderless">
           <tr><th class="text-muted" style="width:40%">Data Classification</th><td><span class="badge bg-secondary">{{ asset.get_data_classification_display }}</span></td></tr>
-          <tr><th class="text-muted">GDPR Relevant</th><td>{% if asset.gdpr_relevant %}<i class="bi bi-check-circle text-success"></i> Yes{% else %}<i class="bi bi-x-circle text-muted"></i> No{% endif %}</td></tr>
-          <tr><th class="text-muted">Personal Data</th><td>{% if asset.contains_personal_data %}<i class="bi bi-check-circle text-warning"></i> Yes{% else %}<i class="bi bi-x-circle text-muted"></i> No{% endif %}</td></tr>
-          <tr><th class="text-muted">Backup Enabled</th><td>{% if asset.backup_enabled %}<i class="bi bi-check-circle text-success"></i> Yes{% else %}<i class="bi bi-x-circle text-muted"></i> No{% endif %}</td></tr>
-          <tr><th class="text-muted">Monitoring Enabled</th><td>{% if asset.monitoring_enabled %}<i class="bi bi-check-circle text-success"></i> Yes{% else %}<i class="bi bi-x-circle text-muted"></i> No{% endif %}</td></tr>
         </table>
       </div>
     </div>

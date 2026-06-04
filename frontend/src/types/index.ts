@@ -116,10 +116,6 @@ export interface AssetDetail {
   version: string;
   data_classification: string;
   data_classification_display: string;
-  gdpr_relevant: boolean;
-  contains_personal_data: boolean;
-  backup_enabled: boolean;
-  monitoring_enabled: boolean;
   notes: string;
   discovered_at: string | null;
   last_seen_at: string | null;

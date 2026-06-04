@@ -121,8 +121,6 @@ class AssetDetailSerializer(serializers.ModelSerializer):
             'metadata', 'ip_addresses', 'dns_names', 'tags',
             'owner', 'department', 'description', 'vendor', 'url', 'version',
             'data_classification', 'data_classification_display',
-            'gdpr_relevant', 'contains_personal_data',
-            'backup_enabled', 'monitoring_enabled',
             'notes', 'discovered_at', 'last_seen_at',
             'is_manually_added', 'created_at', 'updated_at',
             'outgoing_relationships', 'incoming_relationships',
