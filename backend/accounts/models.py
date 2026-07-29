@@ -3,7 +3,11 @@ import uuid
 from django.db import models
 
 
-class AWSAccount(models.Model):
+class CloudAccount(models.Model):
+    class CloudProvider(models.TextChoices):
+        AWS = 'AWS', 'Amazon Web Services'
+        AZURE = 'AZURE', 'Microsoft Azure'
+
     class AccountType(models.TextChoices):
         MANAGEMENT = 'MANAGEMENT', 'Management Account'
         MEMBER = 'MEMBER', 'Member Account'
@@ -14,24 +18,37 @@ class AWSAccount(models.Model):
         DEVELOPMENT = 'DEVELOPMENT', 'Development'
         SHARED = 'SHARED', 'Shared Services'
 
+    # Mirrors assets.Asset.DataClassification — duplicated here to avoid a
+    # cross-app import at model-load time.
+    class DataClassification(models.TextChoices):
+        CONFIDENTIAL = 'CONFIDENTIAL', 'Confidential'
+        RESTRICTED_EXTERNAL = 'RESTRICTED_EXTERNAL', 'Restricted External'
+        INTERNAL = 'INTERNAL', 'Internal'
+        PUBLIC = 'PUBLIC', 'Public'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    account_id = models.CharField(max_length=12, unique=True, help_text='12-digit AWS account ID')
+    cloud_provider = models.CharField(
+        max_length=10, choices=CloudProvider.choices, default=CloudProvider.AWS
+    )
+    account_identifier = models.CharField(
+        max_length=128, unique=True,
+        help_text='AWS 12-digit account ID or Azure subscription UUID',
+    )
     account_name = models.CharField(max_length=255)
     account_type = models.CharField(max_length=10, choices=AccountType.choices, default=AccountType.MEMBER)
     environment = models.CharField(max_length=20, choices=Environment.choices, default=Environment.DEVELOPMENT)
-    organization_role_name = models.CharField(
-        max_length=255,
-        default='OrganizationAccountAccessRole',
-        help_text='IAM role name to assume in this account',
+    default_data_classification = models.CharField(
+        max_length=25,
+        choices=DataClassification.choices,
+        default=DataClassification.INTERNAL,
+        help_text='Applied to newly-discovered assets on first sight. Later manual edits are preserved.',
     )
-    aws_access_key_id = models.CharField(
-        max_length=128, blank=True, default='',
-        help_text='AWS access key ID (for management accounts)',
+
+    credentials = models.JSONField(
+        default=dict, blank=True,
+        help_text='Provider-specific credentials (e.g. AWS keys, Azure service principal)',
     )
-    aws_secret_access_key = models.CharField(
-        max_length=128, blank=True, default='',
-        help_text='AWS secret access key (for management accounts)',
-    )
+
     management_account = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,
@@ -64,8 +81,11 @@ class AWSAccount(models.Model):
 
     class Meta:
         ordering = ['account_name']
-        verbose_name = 'AWS Account'
-        verbose_name_plural = 'AWS Accounts'
+        verbose_name = 'Cloud Account'
+        verbose_name_plural = 'Cloud Accounts'
 
     def __str__(self):
-        return f'{self.account_name} ({self.account_id})'
+        return f'{self.account_name} ({self.account_identifier})'
+
+    def get_credential(self, key, default=''):
+        return self.credentials.get(key, default)

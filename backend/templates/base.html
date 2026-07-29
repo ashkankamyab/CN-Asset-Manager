@@ -107,7 +107,10 @@
             <li><hr class="dropdown-divider"></li>
             {% endif %}
             <li>
-              <a class="dropdown-item" href="{% url 'admin:logout' %}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a>
+              <form method="post" action="{% url 'admin:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Logout</button>
+              </form>
             </li>
           </ul>
         </div>

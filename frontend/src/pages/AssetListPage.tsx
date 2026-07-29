@@ -22,7 +22,7 @@ const STATUS_BADGE: Record<string, string> = {
 const SORTABLE_COLUMNS = [
   { key: 'asset_id', label: 'Asset ID' },
   { key: 'name', label: 'Name' },
-  { key: 'aws_service_type', label: 'AWS Service' },
+  { key: 'service_type', label: 'Service' },
   { key: 'criticality', label: 'Criticality' },
   { key: 'status', label: 'Status' },
   { key: 'created_at', label: 'Created' },
@@ -110,8 +110,8 @@ function InlineAssetAutocomplete({
                 onClick={() => handleSelect(r)}
               >
                 <strong>{r.asset_id}</strong> — {r.name}
-                {r.aws_service_type && (
-                  <span className="badge badge-soft-blue ms-1">{r.aws_service_type}</span>
+                {r.service_type && (
+                  <span className="badge badge-soft-blue ms-1">{r.service_type}</span>
                 )}
               </button>
             </li>
@@ -173,10 +173,10 @@ function AssetHoverCard({
                 <td className="asset-hover-label">Type</td>
                 <td>{asset.asset_type_display}</td>
               </tr>
-              {asset.aws_service_type_display && (
+              {asset.service_type_display && (
                 <tr>
                   <td className="asset-hover-label">Service</td>
-                  <td>{asset.aws_service_type_display}</td>
+                  <td>{asset.service_type_display}</td>
                 </tr>
               )}
               {asset.category_name && (
@@ -185,16 +185,16 @@ function AssetHoverCard({
                   <td>{asset.category_name}</td>
                 </tr>
               )}
-              {asset.aws_account_name && (
+              {asset.cloud_account_name && (
                 <tr>
                   <td className="asset-hover-label">Account</td>
-                  <td>{asset.aws_account_name}</td>
+                  <td>{asset.cloud_account_name}</td>
                 </tr>
               )}
-              {asset.aws_region && (
+              {asset.cloud_region && (
                 <tr>
                   <td className="asset-hover-label">Region</td>
-                  <td>{asset.aws_region}</td>
+                  <td>{asset.cloud_region}</td>
                 </tr>
               )}
               {asset.owner && (
@@ -385,8 +385,8 @@ export default function AssetListPage() {
   const [includeOpen, setIncludeOpen] = useState(true);
   const [excludeOpen, setExcludeOpen] = useState(true);
 
-  const FILTER_KEYS = ['asset_type', 'aws_service_type', 'criticality', 'status', 'aws_account', 'aws_region'] as const;
-  const EXCLUDE_KEYS = ['exclude_aws_service_type', 'exclude_asset_type', 'exclude_criticality', 'exclude_status', 'exclude_aws_account', 'exclude_aws_region'] as const;
+  const FILTER_KEYS = ['asset_type', 'service_type', 'criticality', 'status', 'cloud_account', 'cloud_region', 'cloud_provider'] as const;
+  const EXCLUDE_KEYS = ['exclude_service_type', 'exclude_asset_type', 'exclude_criticality', 'exclude_status', 'exclude_cloud_account', 'exclude_cloud_region'] as const;
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -512,7 +512,7 @@ export default function AssetListPage() {
               </div>
 
               <div className="card-body">
-                {/* Search — always visible */}
+                {/* Search -- always visible */}
                 <div className="filter-group">
                   <div className="filter-label">Search</div>
                   <div className="filter-select-wrapper">
@@ -550,6 +550,15 @@ export default function AssetListPage() {
                 {includeOpen && filterOpts && (
                   <div>
                     <FilterSelect
+                      label="Provider"
+                      paramKey="cloud_provider"
+                      value={params.cloud_provider || ''}
+                      options={filterOpts.cloud_providers}
+                      allLabel="All Providers"
+                      onChange={setParam}
+                      onClear={(k) => setParam(k, '')}
+                    />
+                    <FilterSelect
                       label="Type"
                       paramKey="asset_type"
                       value={params.asset_type || ''}
@@ -560,9 +569,9 @@ export default function AssetListPage() {
                     />
                     <FilterSelect
                       label="Service"
-                      paramKey="aws_service_type"
-                      value={params.aws_service_type || ''}
-                      options={filterOpts.aws_service_types}
+                      paramKey="service_type"
+                      value={params.service_type || ''}
+                      options={filterOpts.service_types}
                       allLabel="All Services"
                       onChange={setParam}
                       onClear={(k) => setParam(k, '')}
@@ -587,18 +596,18 @@ export default function AssetListPage() {
                     />
                     <FilterSelect
                       label="Account"
-                      paramKey="aws_account"
-                      value={params.aws_account || ''}
-                      options={filterOpts.aws_accounts}
+                      paramKey="cloud_account"
+                      value={params.cloud_account || ''}
+                      options={filterOpts.cloud_accounts}
                       allLabel="All Accounts"
                       onChange={setParam}
                       onClear={(k) => setParam(k, '')}
                     />
                     <FilterSelect
                       label="Region"
-                      paramKey="aws_region"
-                      value={params.aws_region || ''}
-                      options={filterOpts.aws_regions}
+                      paramKey="cloud_region"
+                      value={params.cloud_region || ''}
+                      options={filterOpts.cloud_regions}
                       allLabel="All Regions"
                       onChange={setParam}
                       onClear={(k) => setParam(k, '')}
@@ -621,9 +630,9 @@ export default function AssetListPage() {
                   <div>
                     <ExcludeCheckboxGroup
                       label="Services"
-                      options={filterOpts.aws_service_types}
-                      selected={params.exclude_aws_service_type || ''}
-                      onToggle={(v) => toggleExcludeValue('exclude_aws_service_type', v)}
+                      options={filterOpts.service_types}
+                      selected={params.exclude_service_type || ''}
+                      onToggle={(v) => toggleExcludeValue('exclude_service_type', v)}
                     />
                     <ExcludeCheckboxGroup
                       label="Types"
@@ -645,15 +654,15 @@ export default function AssetListPage() {
                     />
                     <ExcludeCheckboxGroup
                       label="Accounts"
-                      options={filterOpts.aws_accounts}
-                      selected={params.exclude_aws_account || ''}
-                      onToggle={(v) => toggleExcludeValue('exclude_aws_account', v)}
+                      options={filterOpts.cloud_accounts}
+                      selected={params.exclude_cloud_account || ''}
+                      onToggle={(v) => toggleExcludeValue('exclude_cloud_account', v)}
                     />
                     <ExcludeCheckboxGroup
                       label="Regions"
-                      options={filterOpts.aws_regions.map((r: string) => ({ value: r, label: r }))}
-                      selected={params.exclude_aws_region || ''}
-                      onToggle={(v) => toggleExcludeValue('exclude_aws_region', v)}
+                      options={filterOpts.cloud_regions.map((r: string) => ({ value: r, label: r }))}
+                      selected={params.exclude_cloud_region || ''}
+                      onToggle={(v) => toggleExcludeValue('exclude_cloud_region', v)}
                     />
                   </div>
                 )}
@@ -850,7 +859,7 @@ export default function AssetListPage() {
                             <Link to={`/assets/${asset.id}`}>{asset.name}</Link>
                           </AssetHoverCard>
                         </td>
-                        <td>{asset.aws_service_type_display || asset.asset_type_display}</td>
+                        <td>{asset.service_type_display || asset.asset_type_display}</td>
                         <td>
                           <span
                             className={`badge ${
@@ -875,12 +884,12 @@ export default function AssetListPage() {
                         <td className="small">
                           {asset.last_seen_at
                             ? new Date(asset.last_seen_at).toLocaleDateString()
-                            : '—'}
+                            : '\u2014'}
                         </td>
-                        <td className="small">{asset.aws_account_name || '—'}</td>
-                        <td className="small">{asset.aws_region || '—'}</td>
-                        <td className="small">{asset.owner || '—'}</td>
-                        <td className="small">{asset.department || '—'}</td>
+                        <td className="small">{asset.cloud_account_name || '\u2014'}</td>
+                        <td className="small">{asset.cloud_region || '\u2014'}</td>
+                        <td className="small">{asset.owner || '\u2014'}</td>
+                        <td className="small">{asset.department || '\u2014'}</td>
                         {isAdmin && (
                           <td>
                             <Link

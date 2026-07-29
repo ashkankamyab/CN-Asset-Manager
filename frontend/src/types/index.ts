@@ -15,21 +15,23 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
-// AWS Account
-export interface AWSAccount {
+// Cloud Account
+export interface CloudAccount {
   id: string;
-  account_id: string;
+  cloud_provider: 'AWS' | 'AZURE';
+  cloud_provider_display: string;
+  account_identifier: string;
   account_name: string;
   account_type: 'MANAGEMENT' | 'MEMBER';
   account_type_display: string;
   environment: 'PRODUCTION' | 'STAGING' | 'DEVELOPMENT' | 'SHARED';
   environment_display: string;
-  organization_role_name: string;
-  aws_access_key_id: string;
-  aws_secret_access_key?: string;  // write-only, not returned by API
+  credentials: Record<string, string>;
   management_account: string | null;
   management_account_name: string;
   discovery_regions: string[];
+  default_data_classification: string;
+  default_data_classification_display: string;
   is_active: boolean;
   last_discovery_at: string | null;
   estimated_monthly_cost: string | null;
@@ -66,11 +68,12 @@ export interface AssetListItem {
   name: string;
   asset_type: string;
   asset_type_display: string;
-  aws_service_type: string;
-  aws_service_type_display: string;
-  aws_account: string | null;
-  aws_account_name: string;
-  aws_region: string;
+  service_type: string;
+  service_type_display: string;
+  cloud_account: string | null;
+  cloud_account_name: string;
+  cloud_provider: string;
+  cloud_region: string;
   status: string;
   status_display: string;
   criticality: string;
@@ -95,13 +98,14 @@ export interface AssetDetail {
   status_display: string;
   criticality: string;
   criticality_display: string;
-  aws_account: string | null;
-  aws_account_detail: AWSAccount | null;
-  aws_region: string;
-  aws_resource_id: string;
-  aws_resource_arn: string;
-  aws_service_type: string;
-  aws_service_type_display: string;
+  cloud_account: string | null;
+  cloud_account_detail: CloudAccount | null;
+  cloud_provider: string;
+  cloud_region: string;
+  cloud_resource_id: string;
+  cloud_resource_identifier: string;
+  service_type: string;
+  service_type_display: string;
   metadata: Record<string, unknown>;
   ip_addresses: string[];
   dns_names: string[];
@@ -114,10 +118,6 @@ export interface AssetDetail {
   version: string;
   data_classification: string;
   data_classification_display: string;
-  gdpr_relevant: boolean;
-  contains_personal_data: boolean;
-  backup_enabled: boolean;
-  monitoring_enabled: boolean;
   notes: string;
   discovered_at: string | null;
   last_seen_at: string | null;
@@ -131,8 +131,8 @@ export interface AssetDetail {
 // Discovery Job
 export interface DiscoveryJob {
   id: string;
-  aws_account: string | null;
-  aws_account_name: string;
+  cloud_account: string | null;
+  cloud_account_name: string;
   status: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
   started_at: string | null;
   completed_at: string | null;
@@ -155,7 +155,8 @@ export interface DashboardData {
   total_monthly_cost: string | null;
   total_previous_month_cost: string | null;
   by_type: { asset_type: string; count: number }[];
-  by_service: { aws_service_type: string; count: number }[];
+  by_service: { service_type: string; count: number }[];
+  by_provider: { cloud_provider: string; count: number }[];
   by_criticality: { criticality: string; count: number }[];
   by_status: { status: string; count: number }[];
   accounts: DashboardAccount[];
@@ -165,7 +166,8 @@ export interface DashboardData {
 export interface DashboardAccount {
   id: string;
   account_name: string;
-  account_id: string;
+  account_identifier: string;
+  cloud_provider: string;
   environment: string;
   last_discovery_at: string | null;
   asset_count: number;
@@ -176,7 +178,7 @@ export interface DashboardAccount {
 
 export interface DashboardJob {
   id: string;
-  aws_account_name: string;
+  cloud_account_name: string;
   status: string;
   resources_discovered: number;
   started_at: string | null;
@@ -237,10 +239,11 @@ export interface FilterOption {
 
 export interface FilterOptions {
   asset_types: FilterOption[];
-  aws_service_types: FilterOption[];
+  service_types: FilterOption[];
   criticalities: FilterOption[];
   statuses: FilterOption[];
   data_classifications: FilterOption[];
-  aws_accounts: FilterOption[];
-  aws_regions: string[];
+  cloud_accounts: FilterOption[];
+  cloud_providers: FilterOption[];
+  cloud_regions: string[];
 }

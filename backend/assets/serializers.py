@@ -2,7 +2,7 @@ import re
 
 from rest_framework import serializers
 
-from accounts.serializers import AWSAccountSerializer
+from accounts.serializers import CloudAccountSerializer
 from .models import Asset, AssetCategory, AssetRelationship, DiscoveryJob
 
 URL_SCHEME_RE = re.compile(
@@ -53,8 +53,8 @@ class IncomingRelationshipSerializer(serializers.ModelSerializer):
 
 
 class AssetListSerializer(serializers.ModelSerializer):
-    aws_account_name = serializers.CharField(
-        source='aws_account.account_name', read_only=True, default=''
+    cloud_account_name = serializers.CharField(
+        source='cloud_account.account_name', read_only=True, default=''
     )
     category_name = serializers.CharField(
         source='category.name', read_only=True, default=''
@@ -68,23 +68,23 @@ class AssetListSerializer(serializers.ModelSerializer):
     asset_type_display = serializers.CharField(
         source='get_asset_type_display', read_only=True
     )
-    aws_service_type_display = serializers.CharField(
-        source='get_aws_service_type_display', read_only=True
+    service_type_display = serializers.CharField(
+        source='get_service_type_display', read_only=True
     )
 
     class Meta:
         model = Asset
         fields = [
             'id', 'asset_id', 'name', 'asset_type', 'asset_type_display',
-            'aws_service_type', 'aws_service_type_display',
-            'aws_account', 'aws_account_name', 'aws_region',
+            'cloud_provider', 'service_type', 'service_type_display',
+            'cloud_account', 'cloud_account_name', 'cloud_region',
             'status', 'status_display', 'criticality', 'criticality_display',
             'owner', 'department', 'category_name', 'created_at', 'last_seen_at',
         ]
 
 
 class AssetDetailSerializer(serializers.ModelSerializer):
-    aws_account_detail = AWSAccountSerializer(source='aws_account', read_only=True)
+    cloud_account_detail = CloudAccountSerializer(source='cloud_account', read_only=True)
     category_detail = AssetCategorySerializer(source='category', read_only=True)
     outgoing_relationships = RelationshipSerializer(many=True, read_only=True)
     incoming_relationships = IncomingRelationshipSerializer(many=True, read_only=True)
@@ -97,8 +97,8 @@ class AssetDetailSerializer(serializers.ModelSerializer):
     asset_type_display = serializers.CharField(
         source='get_asset_type_display', read_only=True
     )
-    aws_service_type_display = serializers.CharField(
-        source='get_aws_service_type_display', read_only=True
+    service_type_display = serializers.CharField(
+        source='get_service_type_display', read_only=True
     )
     data_classification_display = serializers.CharField(
         source='get_data_classification_display', read_only=True
@@ -115,14 +115,12 @@ class AssetDetailSerializer(serializers.ModelSerializer):
             'asset_type', 'asset_type_display',
             'status', 'status_display',
             'criticality', 'criticality_display',
-            'aws_account', 'aws_account_detail', 'aws_region',
-            'aws_resource_id', 'aws_resource_arn',
-            'aws_service_type', 'aws_service_type_display',
+            'cloud_provider', 'cloud_account', 'cloud_account_detail', 'cloud_region',
+            'cloud_resource_id', 'cloud_resource_identifier',
+            'service_type', 'service_type_display',
             'metadata', 'ip_addresses', 'dns_names', 'tags',
             'owner', 'department', 'description', 'vendor', 'url', 'version',
             'data_classification', 'data_classification_display',
-            'gdpr_relevant', 'contains_personal_data',
-            'backup_enabled', 'monitoring_enabled',
             'notes', 'discovered_at', 'last_seen_at',
             'is_manually_added', 'created_at', 'updated_at',
             'outgoing_relationships', 'incoming_relationships',
@@ -166,8 +164,8 @@ class BulkUpdateSerializer(serializers.Serializer):
 
 
 class DiscoveryJobSerializer(serializers.ModelSerializer):
-    aws_account_name = serializers.CharField(
-        source='aws_account.account_name', read_only=True, default=''
+    cloud_account_name = serializers.CharField(
+        source='cloud_account.account_name', read_only=True, default=''
     )
     triggered_by_username = serializers.CharField(
         source='triggered_by.username', read_only=True, default=''
@@ -177,7 +175,7 @@ class DiscoveryJobSerializer(serializers.ModelSerializer):
     class Meta:
         model = DiscoveryJob
         fields = [
-            'id', 'aws_account', 'aws_account_name',
+            'id', 'cloud_account', 'cloud_account_name',
             'status', 'started_at', 'completed_at',
             'resources_discovered', 'resources_updated', 'resources_new', 'resources_decommissioned',
             'error_message', 'triggered_by_username',

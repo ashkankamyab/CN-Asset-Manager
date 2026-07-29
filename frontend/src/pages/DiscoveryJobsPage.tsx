@@ -13,12 +13,12 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
 function formatDuration(seconds: number | null) {
-  if (seconds == null) return '—';
+  if (seconds == null) return '\u2014';
   if (seconds < 60) return `${Math.round(seconds)}s`;
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 }
@@ -28,7 +28,7 @@ export default function DiscoveryJobsPage() {
   const [selectedAccount, setSelectedAccount] = useState('');
   const jobParams = useMemo(() => {
     const p: Record<string, string> = {};
-    if (selectedAccount) p.aws_account = selectedAccount;
+    if (selectedAccount) p.cloud_account = selectedAccount;
     return p;
   }, [selectedAccount]);
   const { data, isLoading } = useDiscoveryJobs(jobParams);
@@ -101,7 +101,7 @@ export default function DiscoveryJobsPage() {
                       {job.id.slice(0, 8)}
                     </Link>
                   </td>
-                  <td>{job.aws_account_name || 'All Accounts'}</td>
+                  <td>{job.cloud_account_name || 'All Accounts'}</td>
                   <td>
                     <span className={`badge ${STATUS_BADGE[job.status] || 'bg-secondary'}`}>
                       {job.status === 'RUNNING' && (
@@ -116,7 +116,7 @@ export default function DiscoveryJobsPage() {
                   <td>{job.resources_decommissioned}</td>
                   <td className="small">{formatDate(job.started_at)}</td>
                   <td className="small">{formatDuration(job.duration_seconds)}</td>
-                  <td className="small">{job.triggered_by_username || '—'}</td>
+                  <td className="small">{job.triggered_by_username || '\u2014'}</td>
                 </tr>
               ))}
               {data?.results.length === 0 && (

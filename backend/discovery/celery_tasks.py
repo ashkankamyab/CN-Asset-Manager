@@ -3,16 +3,21 @@ import logging
 from celery import shared_task
 from django.utils import timezone
 
-from accounts.models import AWSAccount
+from accounts.models import CloudAccount
 from assets.models import Asset, DiscoveryJob
 
 logger = logging.getLogger(__name__)
+
+ASSET_TYPE_BY_PROVIDER = {
+    'AWS': 'AWS_SERVICE',
+    'AZURE': 'AZURE_SERVICE',
+}
 
 
 @shared_task(acks_late=True, time_limit=1800)
 def run_discovery_task(job_id):
     """Execute a discovery job inside the Celery worker."""
-    from discovery.aws_discoverer import AWSResourceDiscoverer
+    from discovery.discoverer_factory import get_discoverer
 
     job = DiscoveryJob.objects.get(pk=job_id)
     job.status = DiscoveryJob.Status.RUNNING
@@ -26,10 +31,10 @@ def run_discovery_task(job_id):
     log_lines = []
 
     try:
-        if job.aws_account_id:
-            accounts = AWSAccount.objects.filter(id=job.aws_account_id, is_active=True)
+        if job.cloud_account_id:
+            accounts = CloudAccount.objects.filter(id=job.cloud_account_id, is_active=True)
         else:
-            accounts = AWSAccount.objects.filter(is_active=True)
+            accounts = CloudAccount.objects.filter(is_active=True)
 
         if not accounts.exists():
             job.status = DiscoveryJob.Status.FAILED
@@ -44,10 +49,10 @@ def run_discovery_task(job_id):
 
         for account in accounts:
             discovery_start = timezone.now()
-            log_lines.append(f"Starting discovery for {account.account_name} ({account.account_id})")
+            log_lines.append(f"Starting discovery for {account.account_name} ({account.account_identifier}) [{account.cloud_provider}]")
             flush_logs()
             try:
-                discoverer = AWSResourceDiscoverer(account)
+                discoverer = get_discoverer(account)
                 resources = discoverer.discover_all_resources()
                 log_lines.append(f"  Found {len(resources)} resources")
 
@@ -61,15 +66,17 @@ def run_discovery_task(job_id):
                         updated_count += 1
 
                 # Mark stale assets as DECOMMISSIONED
-                stale_assets = Asset.objects.filter(
-                    aws_account=account,
-                    asset_type='AWS_SERVICE',
-                    last_seen_at__lt=discovery_start,
-                ).exclude(
-                    status='DECOMMISSIONED',
-                )
-                decom_count = stale_assets.update(status='DECOMMISSIONED')
-                total_decommissioned += decom_count
+                asset_type = ASSET_TYPE_BY_PROVIDER.get(account.cloud_provider)
+                if asset_type:
+                    stale_assets = Asset.objects.filter(
+                        cloud_account=account,
+                        asset_type=asset_type,
+                        last_seen_at__lt=discovery_start,
+                    ).exclude(status='DECOMMISSIONED')
+                    decom_count = stale_assets.update(status='DECOMMISSIONED')
+                    total_decommissioned += decom_count
+                else:
+                    decom_count = 0
 
                 total_discovered += len(resources)
                 total_new += new_count
@@ -88,7 +95,7 @@ def run_discovery_task(job_id):
 
             except Exception as e:
                 log_lines.append(f"  ERROR: {e}")
-                logger.error(f"Discovery failed for {account.account_id}: {e}")
+                logger.error(f"Discovery failed for {account.account_identifier}: {e}")
                 flush_logs()
 
         job.status = DiscoveryJob.Status.COMPLETED
@@ -101,7 +108,6 @@ def run_discovery_task(job_id):
         job.completed_at = timezone.now()
         job.save()
 
-        # Refresh costs after successful discovery
         refresh_costs_task.delay()
 
     except Exception as e:
@@ -127,14 +133,12 @@ def check_scheduled_discovery():
         logger.info('Scheduled discovery is disabled, skipping.')
         return
 
-    # Skip if a job is already pending or running
     if DiscoveryJob.objects.filter(
         status__in=[DiscoveryJob.Status.PENDING, DiscoveryJob.Status.RUNNING],
     ).exists():
         logger.info('Discovery job already in progress, skipping scheduled check.')
         return
 
-    # Determine threshold based on interval
     thresholds = {
         SiteSettings.DiscoveryInterval.DAILY: timedelta(days=1),
         SiteSettings.DiscoveryInterval.WEEKLY: timedelta(days=7),
@@ -143,7 +147,6 @@ def check_scheduled_discovery():
     delta = thresholds[interval]
     threshold = timezone.now() - delta
 
-    # Find latest successful job
     last_job = (
         DiscoveryJob.objects
         .filter(status=DiscoveryJob.Status.COMPLETED)

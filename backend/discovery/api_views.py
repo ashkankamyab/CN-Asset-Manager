@@ -10,10 +10,10 @@ from discovery.tasks import run_discovery
 
 
 class DiscoveryJobViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = DiscoveryJob.objects.select_related('aws_account', 'triggered_by')
+    queryset = DiscoveryJob.objects.select_related('cloud_account', 'triggered_by')
     serializer_class = DiscoveryJobSerializer
     ordering = ['-started_at']
-    filterset_fields = ['status', 'aws_account']
+    filterset_fields = ['status', 'cloud_account']
 
 
 class TriggerDiscoveryView(APIView):

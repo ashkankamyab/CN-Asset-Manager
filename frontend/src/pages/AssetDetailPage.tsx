@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import TopNavbar from '../components/TopNavbar';
-import { useAsset, useDecommissionAsset } from '../api/assets';
+import { useAsset, useDecommissionAsset, useDeleteAsset } from '../api/assets';
 import { useAuth } from '../contexts/AuthContext';
 
 const CRITICALITY_BADGE: Record<string, string> = {
@@ -16,18 +17,8 @@ const STATUS_BADGE: Record<string, string> = {
   UNKNOWN: 'badge-unknown',
 };
 
-function BoolBadge({ value, label }: { value: boolean; label: string }) {
-  return (
-    <span
-      className={`badge me-1 ${value ? 'badge-soft-green' : 'badge-soft-gray'}`}
-    >
-      {value ? 'Yes' : 'No'} — {label}
-    </span>
-  );
-}
-
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
@@ -37,6 +28,10 @@ export default function AssetDetailPage() {
   const { isAdmin } = useAuth();
   const { data: asset, isLoading, error } = useAsset(id!);
   const decommission = useDecommissionAsset();
+  const del = useDeleteAsset();
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   if (isLoading) {
     return (
@@ -62,6 +57,19 @@ export default function AssetDetailPage() {
     if (!confirm(`Decommission "${asset!.name}"?`)) return;
     decommission.mutate(asset!.id, {
       onSuccess: () => navigate('/assets'),
+    });
+  }
+
+  function handleDelete() {
+    setDeleteError(null);
+    del.mutate(asset!.id, {
+      onSuccess: () => navigate('/assets'),
+      onError: (e: unknown) => {
+        const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+          || (e as Error)?.message
+          || 'Delete failed.';
+        setDeleteError(msg);
+      },
     });
   }
 
@@ -91,11 +99,20 @@ export default function AssetDetailPage() {
               <i className="bi bi-pencil"></i> Edit
             </Link>
             <button
-              className="btn btn-sm btn-outline-danger"
+              className="btn btn-sm btn-outline-secondary"
               onClick={handleDecommission}
               disabled={decommission.isPending}
+              title="Mark as decommissioned (reversible)"
             >
-              <i className="bi bi-trash"></i> Decommission
+              <i className="bi bi-archive"></i> Decommission
+            </button>
+            <button
+              className="btn btn-sm btn-outline-danger"
+              onClick={() => { setDeleteConfirm(''); setDeleteError(null); setShowDeleteModal(true); }}
+              disabled={del.isPending}
+              title="Permanently delete (irreversible)"
+            >
+              <i className="bi bi-trash"></i> Delete
             </button>
           </div>
         )}
@@ -110,31 +127,32 @@ export default function AssetDetailPage() {
               <table className="table table-sm mb-0">
                 <tbody>
                   <tr><th style={{ width: '40%' }}>Type</th><td>{asset.asset_type_display}</td></tr>
-                  <tr><th>AWS Service</th><td>{asset.aws_service_type_display || '—'}</td></tr>
-                  <tr><th>Category</th><td>{asset.category_detail?.name || '—'}</td></tr>
-                  <tr><th>Owner</th><td>{asset.owner || '—'}</td></tr>
-                  <tr><th>Department</th><td>{asset.department || '—'}</td></tr>
-                  <tr><th>Vendor</th><td>{asset.vendor || '—'}</td></tr>
-                  <tr><th>Version</th><td>{asset.version || '—'}</td></tr>
-                  <tr><th>URL</th><td>{asset.url ? <a href={asset.url} target="_blank" rel="noreferrer">{asset.url}</a> : '—'}</td></tr>
-                  <tr><th>Description</th><td>{asset.description || '—'}</td></tr>
+                  <tr><th>Service</th><td>{asset.service_type_display || '\u2014'}</td></tr>
+                  <tr><th>Category</th><td>{asset.category_detail?.name || '\u2014'}</td></tr>
+                  <tr><th>Owner</th><td>{asset.owner || '\u2014'}</td></tr>
+                  <tr><th>Department</th><td>{asset.department || '\u2014'}</td></tr>
+                  <tr><th>Vendor</th><td>{asset.vendor || '\u2014'}</td></tr>
+                  <tr><th>Version</th><td>{asset.version || '\u2014'}</td></tr>
+                  <tr><th>URL</th><td>{asset.url ? <a href={asset.url} target="_blank" rel="noreferrer">{asset.url}</a> : '\u2014'}</td></tr>
+                  <tr><th>Description</th><td>{asset.description || '\u2014'}</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </div>
 
-        {/* AWS Details */}
+        {/* Cloud Details */}
         <div className="col-md-6">
           <div className="card">
-            <div className="card-header"><strong>AWS Details</strong></div>
+            <div className="card-header"><strong>Cloud Details</strong></div>
             <div className="card-body">
               <table className="table table-sm mb-0">
                 <tbody>
-                  <tr><th style={{ width: '40%' }}>Account</th><td>{asset.aws_account_detail?.account_name || '—'}</td></tr>
-                  <tr><th>Region</th><td>{asset.aws_region || '—'}</td></tr>
-                  <tr><th>Resource ID</th><td><code>{asset.aws_resource_id || '—'}</code></td></tr>
-                  <tr><th>ARN</th><td><code className="small" style={{ wordBreak: 'break-all' }}>{asset.aws_resource_arn || '—'}</code></td></tr>
+                  <tr><th style={{ width: '40%' }}>Provider</th><td>{asset.cloud_provider || '\u2014'}</td></tr>
+                  <tr><th>Account</th><td>{asset.cloud_account_detail?.account_name || '\u2014'}</td></tr>
+                  <tr><th>Region</th><td>{asset.cloud_region || '\u2014'}</td></tr>
+                  <tr><th>Resource ID</th><td><code>{asset.cloud_resource_id || '\u2014'}</code></td></tr>
+                  <tr><th>Resource Identifier</th><td><code className="small" style={{ wordBreak: 'break-all' }}>{asset.cloud_resource_identifier || '\u2014'}</code></td></tr>
                   <tr><th>Discovered</th><td>{formatDate(asset.discovered_at)}</td></tr>
                   <tr><th>Last Seen</th><td>{formatDate(asset.last_seen_at)}</td></tr>
                   <tr><th>Manually Added</th><td>{asset.is_manually_added ? 'Yes' : 'No'}</td></tr>
@@ -154,12 +172,6 @@ export default function AssetDetailPage() {
                   <tr><th style={{ width: '40%' }}>Data Classification</th><td>{asset.data_classification_display}</td></tr>
                 </tbody>
               </table>
-              <div className="mt-2">
-                <BoolBadge value={asset.gdpr_relevant} label="GDPR Relevant" />
-                <BoolBadge value={asset.contains_personal_data} label="Personal Data" />
-                <BoolBadge value={asset.backup_enabled} label="Backup" />
-                <BoolBadge value={asset.monitoring_enabled} label="Monitoring" />
-              </div>
             </div>
           </div>
         </div>
@@ -244,7 +256,7 @@ export default function AssetDetailPage() {
                       <tr key={r.id}>
                         <td><span className="badge badge-soft-blue">{r.relationship_type}</span></td>
                         <td><Link to={`/assets/${r.related_asset_pk}`}>{r.related_asset_id} — {r.related_asset_name}</Link></td>
-                        <td>{r.description || '—'}</td>
+                        <td>{r.description || '\u2014'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -270,7 +282,7 @@ export default function AssetDetailPage() {
                       <tr key={r.id}>
                         <td><span className="badge badge-soft-blue">{r.relationship_type}</span></td>
                         <td><Link to={`/assets/${r.related_asset_pk}`}>{r.related_asset_id} — {r.related_asset_name}</Link></td>
-                        <td>{r.description || '—'}</td>
+                        <td>{r.description || '\u2014'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -296,6 +308,71 @@ export default function AssetDetailPage() {
           </div>
         </div>
       </div>
+
+      {showDeleteModal && (
+        <div
+          className="modal d-block"
+          tabIndex={-1}
+          style={{ background: 'rgba(0,0,0,0.5)' }}
+          onClick={() => !del.isPending && setShowDeleteModal(false)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">
+                  <i className="bi bi-exclamation-triangle text-danger me-2"></i>
+                  Delete asset
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={del.isPending}
+                />
+              </div>
+              <div className="modal-body">
+                <p>
+                  This permanently deletes <strong>{asset.name}</strong> (<code>{asset.asset_id}</code>) and
+                  all its relationships. This cannot be undone.
+                </p>
+                <p className="text-muted small mb-2">
+                  If you only want to mark it as gone, use <em>Decommission</em> instead — it's reversible.
+                </p>
+                <label className="form-label small">
+                  Type the asset ID <code>{asset.asset_id}</code> to confirm:
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={deleteConfirm}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  autoFocus
+                  disabled={del.isPending}
+                />
+                {deleteError && <div className="alert alert-danger mt-2 mb-0 py-2">{deleteError}</div>}
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setShowDeleteModal(false)}
+                  disabled={del.isPending}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={handleDelete}
+                  disabled={deleteConfirm !== asset.asset_id || del.isPending}
+                >
+                  {del.isPending ? 'Deleting…' : 'Delete permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

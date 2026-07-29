@@ -15,35 +15,36 @@ class ExportMixin:
     """Shared filtering logic for exports."""
 
     def get_filtered_queryset(self, request):
-        qs = Asset.objects.exclude(status=Asset.Status.DECOMMISSIONED).select_related('aws_account', 'category').prefetch_related('outgoing_relationships__target_asset')
+        qs = Asset.objects.exclude(status=Asset.Status.DECOMMISSIONED).select_related('cloud_account', 'category').prefetch_related('outgoing_relationships__target_asset')
         search = request.GET.get('search')
         if search:
             qs = qs.filter(
                 Q(name__icontains=search)
                 | Q(asset_id__icontains=search)
-                | Q(aws_resource_id__icontains=search)
+                | Q(cloud_resource_id__icontains=search)
             )
         if request.GET.get('asset_type'):
             qs = qs.filter(asset_type=request.GET['asset_type'])
-        if request.GET.get('aws_service_type'):
-            qs = qs.filter(aws_service_type=request.GET['aws_service_type'])
+        if request.GET.get('cloud_provider'):
+            qs = qs.filter(cloud_provider=request.GET['cloud_provider'])
+        if request.GET.get('service_type'):
+            qs = qs.filter(service_type=request.GET['service_type'])
         if request.GET.get('criticality'):
             qs = qs.filter(criticality=request.GET['criticality'])
         if request.GET.get('status'):
             qs = qs.filter(status=request.GET['status'])
-        if request.GET.get('aws_account'):
-            qs = qs.filter(aws_account_id=request.GET['aws_account'])
-        if request.GET.get('aws_region'):
-            qs = qs.filter(aws_region=request.GET['aws_region'])
+        if request.GET.get('cloud_account'):
+            qs = qs.filter(cloud_account_id=request.GET['cloud_account'])
+        if request.GET.get('cloud_region'):
+            qs = qs.filter(cloud_region=request.GET['cloud_region'])
 
-        # Exclude filters (comma-separated values)
         exclude_map = {
             'exclude_asset_type': 'asset_type__in',
-            'exclude_aws_service_type': 'aws_service_type__in',
+            'exclude_service_type': 'service_type__in',
             'exclude_criticality': 'criticality__in',
             'exclude_status': 'status__in',
-            'exclude_aws_account': 'aws_account_id__in',
-            'exclude_aws_region': 'aws_region__in',
+            'exclude_cloud_account': 'cloud_account_id__in',
+            'exclude_cloud_region': 'cloud_region__in',
         }
         for param, lookup in exclude_map.items():
             raw = request.GET.get(param, '')
@@ -70,21 +71,18 @@ class ExportMixin:
             asset.asset_id,
             asset.name,
             asset.get_asset_type_display(),
-            asset.get_aws_service_type_display() if asset.aws_service_type else '',
-            str(asset.aws_account) if asset.aws_account else '',
-            asset.aws_region,
-            asset.aws_resource_id,
-            asset.aws_resource_arn,
+            asset.cloud_provider,
+            asset.get_service_type_display() if asset.service_type else '',
+            str(asset.cloud_account) if asset.cloud_account else '',
+            asset.cloud_region,
+            asset.cloud_resource_id,
+            asset.cloud_resource_identifier,
             asset.get_status_display(),
             asset.get_criticality_display(),
             asset.owner,
             asset.department,
             asset.version,
             asset.get_data_classification_display(),
-            'Yes' if asset.gdpr_relevant else 'No',
-            'Yes' if asset.contains_personal_data else 'No',
-            'Yes' if asset.backup_enabled else 'No',
-            'Yes' if asset.monitoring_enabled else 'No',
             asset.vendor,
             asset.url,
             ', '.join(asset.ip_addresses) if asset.ip_addresses else '',
@@ -97,10 +95,10 @@ class ExportMixin:
 
 
 HEADERS = [
-    'Asset ID', 'Name', 'Type', 'AWS Service', 'AWS Account', 'Region',
-    'Resource ID', 'ARN', 'Status', 'Criticality', 'Owner', 'Department', 'Version',
-    'Data Classification', 'GDPR Relevant', 'Personal Data',
-    'Backup Enabled', 'Monitoring Enabled', 'Vendor', 'URL',
+    'Asset ID', 'Name', 'Type', 'Cloud Provider', 'Service Type',
+    'Cloud Account', 'Region', 'Resource ID', 'Resource Identifier',
+    'Status', 'Criticality', 'Owner', 'Department', 'Version',
+    'Data Classification', 'Vendor', 'URL',
     'IP Addresses', 'DNS Names', 'Dependencies',
     'Description', 'Notes', 'Last Audit Date&Time',
 ]
@@ -110,7 +108,7 @@ class ExportAssetsCSVView(LoginRequiredMixin, ExportMixin, View):
     def get(self, request):
         assets = self.get_filtered_queryset(request)
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="tisax_assets.csv"'
+        response['Content-Disposition'] = 'attachment; filename="cloud_assets.csv"'
         writer = csv.writer(response)
         writer.writerow(HEADERS)
         for asset in assets:
@@ -129,22 +127,22 @@ class ExportAssetsExcelView(LoginRequiredMixin, ExportMixin, View):
         header_font = Font(bold=True, color='FFFFFF')
         header_fill = PatternFill(start_color='2B579A', end_color='2B579A', fill_type='solid')
 
-        ws_summary.append(['Cloud Native Asset Manager - Export Summary'])
+        ws_summary.append(['Cloud Asset Manager - Export Summary'])
         ws_summary.append([])
         ws_summary.append(['Total Assets', len(assets)])
         by_service = {}
         by_account = {}
         by_criticality = {}
         for a in assets:
-            svc = a.get_aws_service_type_display() if a.aws_service_type else 'Non-AWS'
+            svc = a.get_service_type_display() if a.service_type else 'No Service Type'
             by_service[svc] = by_service.get(svc, 0) + 1
-            acct = str(a.aws_account) if a.aws_account else 'No Account'
+            acct = str(a.cloud_account) if a.cloud_account else 'No Account'
             by_account[acct] = by_account.get(acct, 0) + 1
             crit = a.get_criticality_display()
             by_criticality[crit] = by_criticality.get(crit, 0) + 1
 
         ws_summary.append([])
-        ws_summary.append(['By AWS Service'])
+        ws_summary.append(['By Service Type'])
         for svc, count in sorted(by_service.items(), key=lambda x: -x[1]):
             ws_summary.append([svc, count])
         ws_summary.append([])
@@ -166,9 +164,9 @@ class ExportAssetsExcelView(LoginRequiredMixin, ExportMixin, View):
             cell = ws_by_service.cell(row=1, column=col_num)
             cell.font = header_font
             cell.fill = header_fill
-        sorted_assets = sorted(assets, key=lambda a: (a.aws_service_type or 'ZZZ', a.name))
+        sorted_assets = sorted(assets, key=lambda a: (a.service_type or 'ZZZ', a.name))
         for asset in sorted_assets:
-            ws_by_service.append(self._get_asset_row(asset))
+            ws_by_service.append(self.get_asset_row(asset))
 
         # -- By Account sheet --
         ws_by_account = wb.create_sheet('By Account')
@@ -177,9 +175,9 @@ class ExportAssetsExcelView(LoginRequiredMixin, ExportMixin, View):
             cell = ws_by_account.cell(row=1, column=col_num)
             cell.font = header_font
             cell.fill = header_fill
-        sorted_assets = sorted(assets, key=lambda a: (str(a.aws_account or ''), a.name))
+        sorted_assets = sorted(assets, key=lambda a: (str(a.cloud_account or ''), a.name))
         for asset in sorted_assets:
-            ws_by_account.append(self._get_asset_row(asset))
+            ws_by_account.append(self.get_asset_row(asset))
 
         # -- Full List sheet --
         ws_full = wb.create_sheet('Full List')
@@ -189,9 +187,8 @@ class ExportAssetsExcelView(LoginRequiredMixin, ExportMixin, View):
             cell.font = header_font
             cell.fill = header_fill
         for asset in assets:
-            ws_full.append(self._get_asset_row(asset))
+            ws_full.append(self.get_asset_row(asset))
 
-        # Auto-size columns for data sheets
         for ws in [ws_by_service, ws_by_account, ws_full]:
             for col in ws.columns:
                 max_length = 0
@@ -208,8 +205,5 @@ class ExportAssetsExcelView(LoginRequiredMixin, ExportMixin, View):
             buffer.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         )
-        response['Content-Disposition'] = 'attachment; filename="tisax_assets.xlsx"'
+        response['Content-Disposition'] = 'attachment; filename="cloud_assets.xlsx"'
         return response
-
-    def _get_asset_row(self, asset):
-        return self.get_asset_row(asset)

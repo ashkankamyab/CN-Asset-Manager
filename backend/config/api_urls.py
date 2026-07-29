@@ -1,13 +1,13 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from accounts.api_views import AWSAccountViewSet
+from accounts.api_views import CloudAccountViewSet
 from assets.api_views import AssetViewSet, AssetCategoryViewSet, AssetRelationshipViewSet
 from dashboard.api_views import DashboardView
 from discovery.api_views import DiscoveryJobViewSet, TriggerDiscoveryView
 
 router = DefaultRouter()
-router.register(r'accounts', AWSAccountViewSet, basename='account')
+router.register(r'accounts', CloudAccountViewSet, basename='account')
 router.register(r'assets', AssetViewSet, basename='asset')
 router.register(r'categories', AssetCategoryViewSet, basename='category')
 router.register(r'relationships', AssetRelationshipViewSet, basename='relationship')

@@ -11,12 +11,12 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
 function formatDuration(seconds: number | null) {
-  if (seconds == null) return '—';
+  if (seconds == null) return '\u2014';
   if (seconds < 60) return `${Math.round(seconds)}s`;
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 }
@@ -72,7 +72,7 @@ export default function DiscoveryJobDetailPage() {
               <table className="table table-sm mb-0">
                 <tbody>
                   <tr><th style={{ width: '40%' }}>Job ID</th><td><code>{job.id}</code></td></tr>
-                  <tr><th>Account</th><td>{job.aws_account_name || 'All Accounts'}</td></tr>
+                  <tr><th>Account</th><td>{job.cloud_account_name || 'All Accounts'}</td></tr>
                   <tr>
                     <th>Status</th>
                     <td>
@@ -87,7 +87,7 @@ export default function DiscoveryJobDetailPage() {
                   <tr><th>Started</th><td>{formatDate(job.started_at)}</td></tr>
                   <tr><th>Completed</th><td>{formatDate(job.completed_at)}</td></tr>
                   <tr><th>Duration</th><td>{formatDuration(job.duration_seconds)}</td></tr>
-                  <tr><th>Triggered By</th><td>{job.triggered_by_username || '—'}</td></tr>
+                  <tr><th>Triggered By</th><td>{job.triggered_by_username || '\u2014'}</td></tr>
                 </tbody>
               </table>
             </div>

@@ -5,31 +5,18 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import AWSAccount
-from .serializers import AWSAccountSerializer
+from .models import CloudAccount
+from .serializers import CloudAccountSerializer
 
 
-def _build_session(account):
-    """Build a boto3 session from a management account's stored credentials.
-
-    Falls back to default credentials if the account has no keys configured.
-    """
-    if account.aws_access_key_id and account.aws_secret_access_key:
-        return boto3.Session(
-            aws_access_key_id=account.aws_access_key_id,
-            aws_secret_access_key=account.aws_secret_access_key,
-        )
-    return boto3.Session()
-
-
-class AWSAccountViewSet(viewsets.ModelViewSet):
-    serializer_class = AWSAccountSerializer
-    search_fields = ['account_name', 'account_id']
-    ordering_fields = ['account_name', 'account_id', 'environment', 'created_at']
+class CloudAccountViewSet(viewsets.ModelViewSet):
+    serializer_class = CloudAccountSerializer
+    search_fields = ['account_name', 'account_identifier']
+    ordering_fields = ['account_name', 'account_identifier', 'environment', 'created_at']
     ordering = ['account_name']
 
     def get_queryset(self):
-        return AWSAccount.objects.annotate(
+        return CloudAccount.objects.annotate(
             asset_count=Count(
                 'assets',
                 filter=Q(assets__status__in=['ACTIVE', 'UNKNOWN']),
@@ -50,30 +37,63 @@ class AWSAccountViewSet(viewsets.ModelViewSet):
     def test_connection(self, request, pk=None):
         account = self.get_object()
         try:
-            if account.account_type == AWSAccount.AccountType.MEMBER:
-                mgmt = account.management_account
-                session = _build_session(mgmt) if mgmt else boto3.Session()
-                sts = session.client(
-                    'sts', config=Config(connect_timeout=5, read_timeout=10)
-                )
-                role_arn = (
-                    f"arn:aws:iam::{account.account_id}"
-                    f":role/{account.organization_role_name}"
-                )
-                sts.assume_role(
-                    RoleArn=role_arn,
-                    RoleSessionName='TISAXConnectionTest',
-                    DurationSeconds=900,
-                )
+            if account.cloud_provider == CloudAccount.CloudProvider.AWS:
+                self._test_aws_connection(account)
+            elif account.cloud_provider == CloudAccount.CloudProvider.AZURE:
+                self._test_azure_connection(account)
             else:
-                session = _build_session(account)
-                sts = session.client(
-                    'sts', config=Config(connect_timeout=5, read_timeout=10)
+                return Response(
+                    {'success': False, 'message': f'Unknown provider: {account.cloud_provider}'},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
-                sts.get_caller_identity()
             return Response({'success': True, 'message': 'Connection successful!'})
         except Exception as e:
             return Response(
                 {'success': False, 'message': str(e)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+    def _test_aws_connection(self, account):
+        key = account.get_credential('aws_access_key_id')
+        secret = account.get_credential('aws_secret_access_key')
+
+        def _build_session(acct):
+            k = acct.get_credential('aws_access_key_id')
+            s = acct.get_credential('aws_secret_access_key')
+            if k and s:
+                return boto3.Session(aws_access_key_id=k, aws_secret_access_key=s)
+            return boto3.Session()
+
+        if account.account_type == CloudAccount.AccountType.MEMBER:
+            mgmt = account.management_account
+            session = _build_session(mgmt) if mgmt else boto3.Session()
+            sts = session.client('sts', config=Config(connect_timeout=5, read_timeout=10))
+            role_name = account.get_credential(
+                'organization_role_name', 'OrganizationAccountAccessRole'
+            )
+            role_arn = f"arn:aws:iam::{account.account_identifier}:role/{role_name}"
+            sts.assume_role(
+                RoleArn=role_arn,
+                RoleSessionName='ConnectionTest',
+                DurationSeconds=900,
+            )
+        else:
+            session = _build_session(account)
+            sts = session.client('sts', config=Config(connect_timeout=5, read_timeout=10))
+            sts.get_caller_identity()
+
+    def _test_azure_connection(self, account):
+        from azure.identity import ClientSecretCredential
+        from azure.mgmt.resource import ResourceManagementClient
+
+        creds = account.credentials
+        credential = ClientSecretCredential(
+            tenant_id=creds.get('tenant_id', ''),
+            client_id=creds.get('client_id', ''),
+            client_secret=creds.get('client_secret', ''),
+        )
+        client = ResourceManagementClient(
+            credential, creds.get('subscription_id', account.account_identifier)
+        )
+        # List resource groups to test connectivity
+        list(client.resource_groups.list())

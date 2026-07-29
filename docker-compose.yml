@@ -30,6 +30,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-cn_assets}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-cn_assets}
       CELERY_BROKER_URL: redis://redis:6379/0
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe!}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
     depends_on:
       postgres:
         condition: service_healthy

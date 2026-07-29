@@ -6,7 +6,7 @@ import { useTriggerDiscovery } from '../api/discovery';
 import { useAuth } from '../contexts/AuthContext';
 
 function formatDate(iso: string | null) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   return new Date(iso).toLocaleString();
 }
 
@@ -43,10 +43,10 @@ export default function AccountListPage() {
 
   return (
     <>
-      <TopNavbar breadcrumbs={[{ label: 'AWS Accounts' }]} />
+      <TopNavbar breadcrumbs={[{ label: 'Cloud Accounts' }]} />
 
       <div className="d-flex justify-content-between align-items-center mt-1 mb-3">
-        <h5 className="mb-0">AWS Accounts</h5>
+        <h5 className="mb-0">Cloud Accounts</h5>
         {isAdmin && (
           <Link to="/accounts/new" className="btn btn-sm btn-primary">
             <i className="bi bi-plus-lg"></i> Add Account
@@ -93,6 +93,7 @@ export default function AccountListPage() {
             <thead>
               <tr>
                 <th>Account Name</th>
+                <th>Provider</th>
                 <th>Account ID</th>
                 <th>Type</th>
                 <th>Environment</th>
@@ -106,7 +107,8 @@ export default function AccountListPage() {
               {data?.results.map((acct) => (
                 <tr key={acct.id}>
                   <td><strong>{acct.account_name}</strong></td>
-                  <td><code>{acct.account_id}</code></td>
+                  <td><span className="badge badge-soft-blue">{acct.cloud_provider_display}</span></td>
+                  <td><code>{acct.account_identifier}</code></td>
                   <td><span className="badge badge-soft-gray">{acct.account_type_display}</span></td>
                   <td><span className="badge badge-soft-blue">{acct.environment_display}</span></td>
                   <td>
@@ -150,7 +152,7 @@ export default function AccountListPage() {
               ))}
               {data?.results.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="text-muted text-center">
+                  <td colSpan={9} className="text-muted text-center">
                     No accounts configured.
                   </td>
                 </tr>

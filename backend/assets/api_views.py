@@ -4,7 +4,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from accounts.models import AWSAccount
+from accounts.models import CloudAccount
 from .models import Asset, AssetCategory, AssetRelationship
 from .serializers import (
     AssetListSerializer,
@@ -18,21 +18,22 @@ from .serializers import (
 class AssetFilter(django_filters.FilterSet):
     search = django_filters.CharFilter(method='filter_search')
     asset_type = django_filters.ChoiceFilter(choices=Asset.AssetType.choices)
-    aws_service_type = django_filters.ChoiceFilter(choices=Asset.AWSServiceType.choices)
+    cloud_provider = django_filters.CharFilter(field_name='cloud_provider')
+    service_type = django_filters.ChoiceFilter(choices=Asset.ServiceType.choices)
     criticality = django_filters.ChoiceFilter(choices=Asset.Criticality.choices)
     status = django_filters.ChoiceFilter(choices=[
         c for c in Asset.Status.choices if c[0] != 'DECOMMISSIONED'
     ])
-    aws_account = django_filters.UUIDFilter(field_name='aws_account_id')
-    aws_region = django_filters.CharFilter(field_name='aws_region')
+    cloud_account = django_filters.UUIDFilter(field_name='cloud_account_id')
+    cloud_region = django_filters.CharFilter(field_name='cloud_region')
     department = django_filters.CharFilter(field_name='department', lookup_expr='icontains')
 
     exclude_asset_type = django_filters.CharFilter(method='filter_exclude_asset_type')
-    exclude_aws_service_type = django_filters.CharFilter(method='filter_exclude_aws_service_type')
+    exclude_service_type = django_filters.CharFilter(method='filter_exclude_service_type')
     exclude_criticality = django_filters.CharFilter(method='filter_exclude_criticality')
     exclude_status = django_filters.CharFilter(method='filter_exclude_status')
-    exclude_aws_account = django_filters.CharFilter(method='filter_exclude_aws_account')
-    exclude_aws_region = django_filters.CharFilter(method='filter_exclude_aws_region')
+    exclude_cloud_account = django_filters.CharFilter(method='filter_exclude_cloud_account')
+    exclude_cloud_region = django_filters.CharFilter(method='filter_exclude_cloud_region')
 
     class Meta:
         model = Asset
@@ -42,8 +43,8 @@ class AssetFilter(django_filters.FilterSet):
         return queryset.filter(
             Q(name__icontains=value)
             | Q(asset_id__icontains=value)
-            | Q(aws_resource_id__icontains=value)
-            | Q(aws_resource_arn__icontains=value)
+            | Q(cloud_resource_id__icontains=value)
+            | Q(cloud_resource_identifier__icontains=value)
         )
 
     def _exclude_csv(self, queryset, field, value):
@@ -55,8 +56,8 @@ class AssetFilter(django_filters.FilterSet):
     def filter_exclude_asset_type(self, queryset, name, value):
         return self._exclude_csv(queryset, 'asset_type', value)
 
-    def filter_exclude_aws_service_type(self, queryset, name, value):
-        return self._exclude_csv(queryset, 'aws_service_type', value)
+    def filter_exclude_service_type(self, queryset, name, value):
+        return self._exclude_csv(queryset, 'service_type', value)
 
     def filter_exclude_criticality(self, queryset, name, value):
         return self._exclude_csv(queryset, 'criticality', value)
@@ -64,18 +65,18 @@ class AssetFilter(django_filters.FilterSet):
     def filter_exclude_status(self, queryset, name, value):
         return self._exclude_csv(queryset, 'status', value)
 
-    def filter_exclude_aws_account(self, queryset, name, value):
-        return self._exclude_csv(queryset, 'aws_account_id', value)
+    def filter_exclude_cloud_account(self, queryset, name, value):
+        return self._exclude_csv(queryset, 'cloud_account_id', value)
 
-    def filter_exclude_aws_region(self, queryset, name, value):
-        return self._exclude_csv(queryset, 'aws_region', value)
+    def filter_exclude_cloud_region(self, queryset, name, value):
+        return self._exclude_csv(queryset, 'cloud_region', value)
 
 
 class AssetViewSet(viewsets.ModelViewSet):
     filterset_class = AssetFilter
     ordering_fields = [
         'asset_id', 'name', 'criticality', 'status',
-        'aws_service_type', 'created_at', 'last_seen_at',
+        'service_type', 'created_at', 'last_seen_at',
     ]
     ordering = ['-created_at']
 
@@ -83,7 +84,7 @@ class AssetViewSet(viewsets.ModelViewSet):
         return (
             Asset.objects
             .exclude(status=Asset.Status.DECOMMISSIONED)
-            .select_related('aws_account', 'category')
+            .select_related('cloud_account', 'category')
         )
 
     def get_serializer_class(self):
@@ -170,8 +171,8 @@ class AssetViewSet(viewsets.ModelViewSet):
             'asset_types': [
                 {'value': c[0], 'label': c[1]} for c in Asset.AssetType.choices
             ],
-            'aws_service_types': [
-                {'value': c[0], 'label': c[1]} for c in Asset.AWSServiceType.choices
+            'service_types': [
+                {'value': c[0], 'label': c[1]} for c in Asset.ServiceType.choices
             ],
             'criticalities': [
                 {'value': c[0], 'label': c[1]} for c in Asset.Criticality.choices
@@ -184,19 +185,22 @@ class AssetViewSet(viewsets.ModelViewSet):
                 {'value': c[0], 'label': c[1]}
                 for c in Asset.DataClassification.choices
             ],
-            'aws_accounts': [
-                {'value': str(a.id), 'label': a.account_name}
-                for a in AWSAccount.objects.filter(is_active=True)
+            'cloud_providers': [
+                {'value': c[0], 'label': c[1]}
+                for c in CloudAccount.CloudProvider.choices
             ],
-            'aws_regions': list(
+            'cloud_accounts': [
+                {'value': str(a.id), 'label': a.account_name}
+                for a in CloudAccount.objects.filter(is_active=True)
+            ],
+            'cloud_regions': list(
                 Asset.objects
-                .exclude(aws_region='')
-                .values_list('aws_region', flat=True)
+                .exclude(cloud_region='')
+                .values_list('cloud_region', flat=True)
                 .distinct()
-                .order_by('aws_region')
+                .order_by('cloud_region')
             ),
         })
-
 
     @action(detail=False, methods=['get'])
     def autocomplete(self, request):
@@ -218,7 +222,7 @@ class AssetViewSet(viewsets.ModelViewSet):
                 'id': str(a.id),
                 'asset_id': a.asset_id,
                 'name': a.name,
-                'aws_service_type': a.aws_service_type,
+                'service_type': a.service_type,
             }
             for a in qs
         ]
