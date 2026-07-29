@@ -122,7 +122,7 @@ def send_email(subject, body_text, body_html, to_list):
 def send_test_email(to_address):
     """Send a test email to verify configuration."""
     send_email(
-        subject='Test Email — Cloud Native Asset Manager',
+        subject='Test Email — CN Asset Manager',
         body_text='This is a test email. If you received this, email delivery is working.',
         body_html='<p>This is a <strong>test email</strong>. If you received this, email delivery is working.</p>',
         to_list=[to_address],

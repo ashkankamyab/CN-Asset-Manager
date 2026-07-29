@@ -148,7 +148,7 @@ class ForgotPasswordView(APIView):
         try:
             from .email_utils import send_email
             send_email(
-                subject='Password Reset — Cloud Native Asset Manager',
+                subject='Password Reset — CN Asset Manager',
                 body_text=f'Hi {user.username},\n\nClick the link below to reset your password:\n{reset_url}\n\nThis link expires in 24 hours.\n\nIf you did not request this, please ignore this email.',
                 body_html=(
                     f'<p>Hi {user.username},</p>'

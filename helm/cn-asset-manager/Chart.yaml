@@ -1,9 +1,9 @@
 apiVersion: v2
 name: cn-asset-manager
-description: Cloud asset discovery and cost management tool (AWS)
+description: Cloud asset discovery and cost management tool (AWS + Azure)
 type: application
 version: 0.3.0
-appVersion: "0.2.0"
+appVersion: "0.3.0"
 
 dependencies:
   - name: postgresql

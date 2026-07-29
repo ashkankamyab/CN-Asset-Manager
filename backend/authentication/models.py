@@ -67,7 +67,7 @@ class SiteSettings(models.Model):
         max_length=10, choices=EmailBackend.choices, default=EmailBackend.CONSOLE,
     )
     email_from_address = models.EmailField(blank=True, default='', help_text='Default From address')
-    email_from_name = models.CharField(max_length=100, blank=True, default='Cloud Native Asset Manager')
+    email_from_name = models.CharField(max_length=100, blank=True, default='CN Asset Manager')
 
     # SMTP
     smtp_host = models.CharField(max_length=255, blank=True, default='')

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load humanize %}
 
-{% block title %}Job {{ job.id.hex|truncatechars:10 }} - Cloud Native Asset Manager{% endblock %}
+{% block title %}Job {{ job.id.hex|truncatechars:10 }} - CN Asset Manager{% endblock %}
 
 {% block breadcrumbs %}
 <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>

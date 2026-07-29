@@ -2,10 +2,10 @@ replicaCount: 1
 
 image:
   backend:
-    repository: ghcr.io/ashkankamyab/cn-asset-manager/backend
+    repository: ghcr.io/ashkmb/cn-asset-manager/backend
     tag: latest
   frontend:
-    repository: ghcr.io/ashkankamyab/cn-asset-manager/frontend
+    repository: ghcr.io/ashkmb/cn-asset-manager/frontend
     tag: latest
   pullPolicy: Always
 

@@ -84,10 +84,10 @@ class Asset(models.Model):
         OTHER = 'OTHER', 'Other'
 
     class DataClassification(models.TextChoices):
-        PUBLIC = 'PUBLIC', 'Public'
-        INTERNAL = 'INTERNAL', 'Internal'
         CONFIDENTIAL = 'CONFIDENTIAL', 'Confidential'
-        STRICTLY_CONFIDENTIAL = 'STRICTLY_CONFIDENTIAL', 'Strictly Confidential'
+        RESTRICTED_EXTERNAL = 'RESTRICTED_EXTERNAL', 'Restricted External'
+        INTERNAL = 'INTERNAL', 'Internal'
+        PUBLIC = 'PUBLIC', 'Public'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     asset_id = models.CharField(max_length=20, unique=True, editable=False)

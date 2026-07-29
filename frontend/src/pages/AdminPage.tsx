@@ -785,7 +785,7 @@ function GeneralTab() {
                 <td className="text-muted" style={{ width: '30%' }}>
                   Application
                 </td>
-                <td>Cloud Native Asset Manager</td>
+                <td>CN Asset Manager</td>
               </tr>
               <tr>
                 <td className="text-muted">Version</td>
@@ -922,7 +922,7 @@ function EmailTab() {
                 className="form-control"
                 value={form.email_from_name ?? ''}
                 onChange={(e) => setForm({ ...form, email_from_name: e.target.value })}
-                placeholder="Cloud Native Asset Manager"
+                placeholder="CN Asset Manager"
               />
             </div>
             <div className="col-md-6">

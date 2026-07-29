@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% load humanize %}
 
-{% block title %}AWS Accounts - Cloud Native Asset Manager{% endblock %}
+{% block title %}Cloud Accounts - CN Asset Manager{% endblock %}
 
 {% block breadcrumbs %}
 <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
-<li class="breadcrumb-item active">AWS Accounts</li>
+<li class="breadcrumb-item active">Cloud Accounts</li>
 {% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-  <h4 class="mb-0">AWS Accounts</h4>
+  <h4 class="mb-0">Cloud Accounts</h4>
   <a href="{% url 'accounts:add' %}" class="btn btn-sm btn-primary">
     <i class="bi bi-plus-lg me-1"></i>Add Account
   </a>

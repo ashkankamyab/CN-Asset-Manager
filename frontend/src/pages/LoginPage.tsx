@@ -49,7 +49,7 @@ export default function LoginPage() {
           <div className="login-brand-icon">
             <i className="bi bi-shield-check"></i>
           </div>
-          <h4 className="fw-bold text-white mb-1">Cloud Native Asset Manager</h4>
+          <h4 className="fw-bold text-white mb-1">CN Asset Manager</h4>
           <p style={{ color: '#9ca3af' }} className="small mb-0">Sign in to continue</p>
         </div>
 

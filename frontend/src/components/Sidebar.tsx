@@ -23,7 +23,7 @@ export default function Sidebar() {
   return (
     <nav className="sidebar d-flex flex-column">
       <div className="sidebar-brand">
-        <i className="bi bi-shield-check"></i> Cloud Native Asset Manager
+        <i className="bi bi-shield-check"></i> CN Asset Manager
         <small>Compliance &amp; Inventory</small>
       </div>
       <hr className="sidebar-divider" />

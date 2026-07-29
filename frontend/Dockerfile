@@ -1,5 +1,5 @@
-# -- Build stage (force amd64 — output is platform-independent static files) --
-FROM --platform=linux/amd64 node:22-alpine AS build
+# -- Build stage (Vite output is platform-independent, built natively on each runner) --
+FROM node:22-alpine AS build
 
 ARG APP_VERSION=0.0.0
 
